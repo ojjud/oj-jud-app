@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e40af" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="OJ-JUD APP" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <title>OJ-JUD APP</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- TELA 1: LOGIN SUPABASE -->
+    <section id="viewLogin" class="view hidden">
+      <div class="login-wrap">
+        <img src="icons/icon-192.png" alt="OJ-JUD APP" class="login-logo" />
+        <h1 class="login-title">OJ-JUD APP</h1>
+        <p class="login-subtitle">Entre com a mesma conta usada na extensão</p>
+        <form id="formLogin" class="form-stack">
+          <label class="field-label">
+            <span>E-mail</span>
+            <input type="email" id="inputLoginEmail" required autocomplete="email" placeholder="seu@email.com" />
+          </label>
+          <label class="field-label">
+            <span>Senha</span>
+            <input type="password" id="inputLoginPassword" required autocomplete="current-password" placeholder="Sua senha" />
+          </label>
+          <p id="loginError" class="msg-error hidden"></p>
+          <button type="submit" id="btnLoginSubmit" class="btn btn-primary btn-full">Entrar</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TELA 2: CONFIGURAÇÃO DO GOOGLE DRIVE -->
+    <section id="viewDriveSetup" class="view hidden">
+      <header class="topbar">
+        <button type="button" id="btnDriveBackFolder" class="icon-btn hidden" title="Voltar pasta" aria-label="Voltar pasta">←</button>
+        <div class="topbar-titles">
+          <div class="topbar-title">Pasta do Google Drive</div>
+          <div id="txtDriveBreadcrumb" class="topbar-sub">Meu Drive</div>
+        </div>
+        <button type="button" id="btnDriveCancelSetup" class="icon-btn hidden" title="Cancelar" aria-label="Cancelar">✕</button>
+      </header>
+      <main class="page-body">
+        <p class="hint-text">Toque numa pasta para abrir suas subpastas, ou toque em <strong>Usar</strong> na pasta de backup do OJ-JUD.</p>
+
+        <div id="boxConnectGoogle" class="card-block">
+          <button type="button" id="btnConnectGoogleDrive" class="btn btn-primary btn-full">
+            ☁️ Conectar Google Drive
+          </button>
+          <div id="boxClientIdConfig" class="client-id-box hidden">
+            <label class="field-label">
+              <span>Google OAuth Web Client ID</span>
+              <input type="text" id="inputGoogleClientId" placeholder="xxxx.apps.googleusercontent.com" />
+            </label>
+            <p class="hint-small">Configure uma única vez no Google Cloud Console (Aplicativo da Web) com origem autorizada deste site.</p>
+          </div>
+        </div>
+
+        <div id="boxDriveBrowser" class="hidden">
+          <div class="search-wrap">
+            <input type="search" id="inputSearchDriveFolder" class="search-input" placeholder="Buscar qualquer pasta no Drive..." />
+          </div>
+          <button type="button" id="btnUseCurrentFolder" class="btn btn-primary btn-full hidden" style="margin-top:8px;">
+            ✓ Usar esta pasta
+          </button>
+          <div id="driveLoading" class="progress-bar hidden"></div>
+          <p id="driveError" class="msg-error hidden"></p>
+          <div id="listDriveFolders" class="list-stack" style="margin-top:10px;"></div>
+        </div>
+      </main>
+    </section>
+
+    <!-- TELA 3: LISTA DE MANDADOS -->
+    <section id="viewMandados" class="view hidden">
+      <header class="topbar">
+        <div class="topbar-titles">
+          <div class="topbar-title">Mandados</div>
+          <div id="txtMandadosFolder" class="topbar-sub">Drive: —</div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="btnSyncMandados" class="icon-btn" title="Atualizar" aria-label="Atualizar">↻</button>
+          <button type="button" id="btnChangeFolder" class="icon-btn" title="Trocar pasta" aria-label="Trocar pasta">📁</button>
+          <button type="button" id="btnOpenProfile" class="icon-btn" title="Perfil do usuário" aria-label="Perfil do usuário">👤</button>
+        </div>
+      </header>
+      <main class="page-body">
+        <div id="syncProgress" class="progress-bar hidden"></div>
+        <div class="search-wrap">
+          <input type="search" id="inputSearchMandados" class="search-input" placeholder="Buscar nome, endereço ou processo..." />
+          <button type="button" id="btnClearSearch" class="search-clear hidden" aria-label="Limpar busca">✕</button>
+        </div>
+        <div id="rowBadgeFilters" class="chips-row hidden"></div>
+        <p id="txtMandadosStatus" class="status-line"></p>
+        <p id="txtMandadosError" class="msg-error hidden"></p>
+        <div id="listMandados" class="list-stack"></div>
+      </main>
+    </section>
+
+    <!-- TELA 4: DETALHE E REGISTRO DE DILIGÊNCIA -->
+    <section id="viewDetail" class="view hidden">
+      <header class="topbar">
+        <button type="button" id="btnDetailBack" class="icon-btn" title="Voltar" aria-label="Voltar">←</button>
+        <div class="topbar-titles">
+          <div class="topbar-title">Registrar Diligência</div>
+        </div>
+      </header>
+      <main class="page-body detail-stack">
+        <div class="detail-header-row">
+          <div style="flex:1; min-width:0;">
+            <div class="meta-label">Processo</div>
+            <div id="txtDetailProcesso" class="meta-value-proc">—</div>
+          </div>
+          <div id="slotDetailBadge"></div>
+        </div>
+
+        <div>
+          <div class="meta-label">Destinatário</div>
+          <div id="txtDetailDestinatario" class="meta-value-name">—</div>
+          <div id="txtDetailDocumento" class="meta-value-doc hidden"></div>
+        </div>
+
+        <label class="field-label">
+          <span>Endereço</span>
+          <textarea id="inputDetailEndereco" rows="3"></textarea>
+        </label>
+
+        <div class="row-gap">
+          <button type="button" id="btnCaptureGps" class="btn btn-outline" style="flex:1;">
+            📍 Localização GPS
+          </button>
+          <button type="button" id="btnRestoreEndereco" class="btn btn-outline hidden">
+            ↩ Restaurar
+          </button>
+        </div>
+
+        <div class="row-between">
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkIncludeCoords" />
+            <span>Capturar as coordenadas</span>
+          </label>
+          <button type="button" id="btnDetailMaps" class="btn-link">🧭 Rota Maps</button>
+        </div>
+
+        <div>
+          <div class="meta-label" style="margin-bottom:6px;">Data e hora da diligência</div>
+          <div class="row-gap">
+            <input type="date" id="inputDetailDate" class="dt-input" style="flex:1;" />
+            <input type="time" id="inputDetailTime" class="dt-input" style="flex:1;" />
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div id="lblDiligenciaMode" class="section-title">Diligência:</div>
+        <div class="row-gap">
+          <button type="button" id="btnResultPositiva" class="btn-choice" style="flex:1;">Positiva</button>
+          <button type="button" id="btnResultNegativa" class="btn-choice" style="flex:1;">Negativa</button>
+        </div>
+
+        <label id="wrapNaPessoaDe" class="field-label hidden">
+          <span>Na pessoa de (quem recebeu/assinou)</span>
+          <input type="text" id="inputNaPessoaDe" placeholder="Nome de quem recebeu" />
+        </label>
+
+        <label class="field-label">
+          <span>Anotações (opcional)</span>
+          <textarea id="inputAnotacoes" rows="2" placeholder="Observações de campo..."></textarea>
+        </label>
+
+        <p id="detailError" class="msg-error hidden"></p>
+        <p id="detailSuccess" class="msg-success hidden"></p>
+
+        <button type="button" id="btnSaveDiligencia" class="btn btn-primary btn-full btn-lg">
+          Registrar Diligência
+        </button>
+
+        <div id="wrapHistoricoDiligencias" class="hidden">
+          <hr class="divider" />
+          <div class="row-between" style="margin-bottom:8px;">
+            <span id="txtHistoricoTitle" class="section-title">Diligências registradas (0)</span>
+            <button type="button" id="btnNovaTentativa" class="btn-link hidden">+ Nova</button>
+          </div>
+          <div id="listHistoricoDiligencias" class="list-stack"></div>
+        </div>
+      </main>
+    </section>
+
+    <!-- MODAL PERFIL USUÁRIO -->
+    <div id="modalProfile" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-avatar">👤</div>
+        <h2 id="txtProfileName" class="modal-title">Oficial de Justiça</h2>
+        <p id="txtProfileEmail" class="modal-sub">—</p>
+        <hr class="divider" />
+        <p id="txtProfileFolder" class="modal-folder">Pasta Drive: —</p>
+        <div class="modal-actions">
+          <button type="button" id="btnCloseProfile" class="btn btn-text">Fechar</button>
+          <button type="button" id="btnLogout" class="btn btn-danger">Sair da conta</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL GOOGLE MAPS -->
+    <div id="modalMaps" class="modal-backdrop hidden">
+      <div class="modal-card modal-card-left">
+        <h2 class="modal-title" style="text-align:left;">Google Maps</h2>
+        <p class="hint-small" style="margin-bottom:8px;">Confira ou ajuste o endereço limpo antes de abrir (o endereço original do mandado não será alterado):</p>
+        <label class="field-label">
+          <span>Endereço para o Maps</span>
+          <textarea id="inputMapsAddress" rows="3"></textarea>
+        </label>
+        <div class="row-end">
+          <button type="button" id="btnMapsUseOriginal" class="btn-link">Usar endereço original</button>
+        </div>
+        <div class="row-gap" style="margin-top:8px;">
+          <button type="button" id="btnMapsOpenLocation" class="btn btn-outline" style="flex:1;">Abrir Maps</button>
+          <button type="button" id="btnMapsTraceRoute" class="btn btn-primary" style="flex:1;">Traçar Rota</button>
+        </div>
+        <div class="row-end" style="margin-top:6px;">
+          <button type="button" id="btnMapsCancel" class="btn btn-text">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
