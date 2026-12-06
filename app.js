@@ -7,7 +7,7 @@
 
   // Client ID OAuth (Aplicativo da Web) do Google Cloud Console para o PWA.
   // Pode ser preenchido aqui no código ou configurado na tela de conexão do Drive.
-  const DEFAULT_GOOGLE_WEB_CLIENT_ID = "";
+  const DEFAULT_GOOGLE_WEB_CLIENT_ID = "801990574583-lu1qjrqhpguportqhei4l763slasctkj.apps.googleusercontent.com";
   const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
   const FILE_EXT_TO_APP = "sincroniza_ext_para_app.json";
   const FILE_APP_TO_EXT = "sincroniza_app_para_ext.json";
