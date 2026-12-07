@@ -797,6 +797,30 @@
       concluido: { cor: ctCfg.concluidoCor || "#16a34a", titulo: "Concluído" }
     };
 
+    const mostrarToastMovido = (texto, alvoTab) => {
+      const toastEl = document.getElementById("appToast");
+      if (!toastEl) return;
+      toastEl.innerHTML = `<span>${escapeHtml(texto)}</span><button type="button" class="app-toast-btn">Ver</button>`;
+      toastEl.classList.remove("hidden");
+      const btnVer = toastEl.querySelector(".app-toast-btn");
+      if (btnVer) {
+        btnVer.addEventListener("click", () => {
+          toastEl.classList.add("hidden");
+          state.activeTab = alvoTab;
+          renderMandadosView();
+        });
+      }
+      clearTimeout(window._ojToastTimer);
+      window._ojToastTimer = setTimeout(() => toastEl.classList.add("hidden"), 3200);
+
+      const alvoBtn = document.getElementById(alvoTab === "concluidos" ? "tabAppConcluidos" : "tabAppPendentes");
+      if (alvoBtn) {
+        alvoBtn.classList.remove("tab-pulse");
+        void alvoBtn.offsetWidth;
+        alvoBtn.classList.add("tab-pulse");
+      }
+    };
+
     const criarSvgStageApp = (estagio, cor) => {
       let centro = "";
       if (estagio === "fazendo") {
@@ -859,6 +883,23 @@
         ev.stopPropagation();
         const ordem = ["nao_iniciado", "fazendo", "concluido"];
         const prox = ordem[(ordem.indexOf(estagio) + 1) % ordem.length];
+        if (!isConcTab && prox === "concluido") {
+          stagePill.innerHTML = criarSvgStageApp("concluido", STAGE_META.concluido.cor);
+          card.style.borderLeft = `4px solid ${STAGE_META.concluido.cor}`;
+          card.style.background = blendHexWithWhite(STAGE_META.concluido.cor, 0.12);
+          slot.classList.add("card-leaving");
+          setEstagioMandado(item, prox);
+          mostrarToastMovido('✓ Movido para "Concluídos"', "concluidos");
+          setTimeout(() => renderMandadosView(), 340);
+          return;
+        }
+        if (isConcTab && prox !== "concluido") {
+          slot.classList.add("card-leaving");
+          setEstagioMandado(item, prox);
+          mostrarToastMovido('↩ Movido para "Pendentes"', "pendentes");
+          setTimeout(() => renderMandadosView(), 340);
+          return;
+        }
         setEstagioMandado(item, prox);
         renderMandadosView();
       });
@@ -949,7 +990,12 @@
           slot.classList.remove("is-swiping");
           slot.style.background = "";
           if (Math.abs(deltaX) >= 75) {
-            setEstagioMandado(item, isConcTab ? "nao_iniciado" : "concluido");
+            const prox = isConcTab ? "nao_iniciado" : "concluido";
+            setEstagioMandado(item, prox);
+            mostrarToastMovido(
+              isConcTab ? '↩ Movido para "Pendentes"' : '✓ Movido para "Concluídos"',
+              isConcTab ? "pendentes" : "concluidos"
+            );
             renderMandadosView();
             return;
           }
