@@ -794,11 +794,11 @@
     const criarSvgStageApp = (estagio, cor) => {
       let centro = "";
       if (estagio === "fazendo") {
-        centro = `<polygon points="9.8,7.6 16.4,12 9.8,16.4" fill="none" stroke="${cor}" stroke-width="2" stroke-linejoin="round" />`;
+        centro = `<polygon points="10.2,8.3 15.8,12 10.2,15.7" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linejoin="round" />`;
       } else if (estagio === "concluido") {
-        centro = `<path d="M8 12.2 L10.8 15 L16.2 9.2" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />`;
+        centro = `<path d="M8.6 12.2 L11 14.5 L15.6 9.6" fill="none" stroke="${cor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`;
       }
-      return `<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4" fill="none" stroke="${cor}" stroke-width="2" />${centro}</svg>`;
+      return `<svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="${cor}" stroke-width="1.8" /><circle cx="12" cy="12" r="6.8" fill="none" stroke="${cor}" stroke-width="1.6" />${centro}</svg>`;
     };
 
     for (const item of filtrados) {
