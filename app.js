@@ -10,6 +10,7 @@
     syncKey: "ojjud_pwa_sync_e2ee_key",
     mandados: "ojjud_pwa_mandados",
     diligencias: "ojjud_pwa_diligencias",
+    estagios: "ojjud_pwa_estagios",
     includeCoords: "ojjud_pwa_include_coords"
   };
 
@@ -41,8 +42,10 @@
     syncE2eeKey: String(localStorage.getItem(STORAGE_KEYS.syncKey) || "").trim(),
     mandados: (readJson(STORAGE_KEYS.mandados, {}) || {}).mandados || [],
     diligencias: (readJson(STORAGE_KEYS.diligencias, {}) || {}).diligencias || {},
+    estagios: readJson(STORAGE_KEYS.estagios, {}) || {},
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
     selectedMandado: null,
+    activeTab: "pendentes",
     searchQuery: "",
     selectedBadgeFilter: null,
     isSyncing: false,
@@ -428,14 +431,65 @@
     }
   }
 
+  function normalizarEstagio(val) {
+    const s = String(val || "").trim().toLowerCase();
+    if (s === "fazendo" || s === "concluido") return s;
+    return "nao_iniciado";
+  }
+
+  function getEstagioMandado(item) {
+    if (!item) return "nao_iniciado";
+    const key = getStableKey(item);
+    const procKey = getProcessDestKey(item);
+    const localReg = (key && state.estagios[key]) || (procKey !== "|" && state.estagios[procKey]) || null;
+    const itemTs = item.estagioAtualizadoEm ? Date.parse(item.estagioAtualizadoEm) : 0;
+    const localTs = localReg?.atualizadoEm ? Date.parse(localReg.atualizadoEm) : 0;
+    if (localReg && localTs >= itemTs) return normalizarEstagio(localReg.estagio);
+    return normalizarEstagio(item.estagio);
+  }
+
+  async function setEstagioMandado(item, estagio, somenteSeNaoIniciado = false, skipUpload = false) {
+    if (!item) return;
+    const atual = getEstagioMandado(item);
+    if (somenteSeNaoIniciado && atual !== "nao_iniciado") return;
+    const novo = normalizarEstagio(estagio);
+    const agoraIso = new Date().toISOString();
+    const key = getStableKey(item) || getProcessDestKey(item);
+    if (!key || key === "|") return;
+
+    state.estagios[key] = {
+      idMandado: String(item.idMandado || "").trim(),
+      numeroProcesso: String(item.numeroProcesso || "").trim(),
+      destinatario: String(item.destinatario || "").trim(),
+      estagio: novo,
+      atualizadoEm: agoraIso,
+      pendenteEnvio: true
+    };
+    item.estagio = novo;
+    item.estagioAtualizadoEm = agoraIso;
+    writeJson(STORAGE_KEYS.estagios, state.estagios);
+    writeJson(STORAGE_KEYS.mandados, { versao: 1, atualizadoEm: agoraIso, mandados: state.mandados });
+
+    if (!skipUpload && state.session && state.syncE2eeKey) {
+      try {
+        const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, agoraIso);
+        state.diligencias = merged;
+        writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: agoraIso, diligencias: merged });
+      } catch {}
+    }
+  }
+
   async function uploadDiligenciasMergedVault(passphrase, localDiligencias, atualizadoEmIso, keysToDelete = []) {
     let remoteMap = {};
+    let remoteEstagios = {};
     try {
       const remotePayload = await fetchVaultChannel("app_to_ext", passphrase);
       remoteMap = remotePayload?.diligencias || {};
+      remoteEstagios = remotePayload?.estagios || {};
     } catch (e) {
       if (e.code === "WRONG_E2EE_KEY" || e.code === "AUTH_REQUIRED") throw e;
       remoteMap = {};
+      remoteEstagios = {};
     }
 
     const merged = { ...remoteMap };
@@ -446,10 +500,24 @@
       merged[key] = { ...val, pendenteEnvio: false };
     }
 
+    const mergedEstagios = { ...remoteEstagios };
+    for (const [k, v] of Object.entries(state.estagios || {})) {
+      if (!v) continue;
+      const rem = mergedEstagios[k];
+      const tsLoc = v.atualizadoEm ? Date.parse(v.atualizadoEm) : 0;
+      const tsRem = rem?.atualizadoEm ? Date.parse(rem.atualizadoEm) : 0;
+      if (!rem || tsLoc >= tsRem) {
+        mergedEstagios[k] = { ...v, pendenteEnvio: false };
+      }
+    }
+    state.estagios = mergedEstagios;
+    writeJson(STORAGE_KEYS.estagios, state.estagios);
+
     const payload = {
       versao: 1,
       atualizadoEm: atualizadoEmIso,
-      diligencias: merged
+      diligencias: merged,
+      estagios: mergedEstagios
     };
     await upsertVaultChannel("app_to_ext", payload, passphrase);
     return merged;
@@ -556,8 +624,9 @@
     if (errEl) errEl.classList.add("hidden");
 
     try {
-      const hasPending = Object.values(state.diligencias).some((d) => d && d.pendenteEnvio);
-      if (hasPending) {
+      const hasPendingDil = Object.values(state.diligencias).some((d) => d && d.pendenteEnvio);
+      const hasPendingEst = Object.values(state.estagios || {}).some((e) => e && e.pendenteEnvio);
+      if (hasPendingDil || hasPendingEst) {
         const nowIso = toLocalIsoOffset(
           new Date().toISOString().slice(0, 10),
           new Date().toTimeString().slice(0, 5)
@@ -571,7 +640,28 @@
       if (!payload) {
         throw new Error("Nenhum mandado sincronizado encontrado. Abra o painel do PJe na extensão e clique em 'Sincronizar Agora'.");
       }
-      state.mandados = Array.isArray(payload?.mandados) ? payload.mandados : [];
+      const lista = Array.isArray(payload?.mandados) ? payload.mandados : [];
+      for (const m of lista) {
+        const key = getStableKey(m);
+        const loc = (key && state.estagios[key]) || null;
+        const tsLoc = loc?.atualizadoEm ? Date.parse(loc.atualizadoEm) : 0;
+        const tsExt = m.estagioAtualizadoEm ? Date.parse(m.estagioAtualizadoEm) : 0;
+        if (tsExt > tsLoc && key) {
+          state.estagios[key] = {
+            idMandado: m.idMandado || "",
+            numeroProcesso: m.numeroProcesso || "",
+            destinatario: m.destinatario || "",
+            estagio: normalizarEstagio(m.estagio),
+            atualizadoEm: m.estagioAtualizadoEm,
+            pendenteEnvio: false
+          };
+        } else if (loc) {
+          m.estagio = normalizarEstagio(loc.estagio);
+          m.estagioAtualizadoEm = loc.atualizadoEm;
+        }
+      }
+      writeJson(STORAGE_KEYS.estagios, state.estagios);
+      state.mandados = lista;
       writeJson(STORAGE_KEYS.mandados, payload);
       if (statusEl) statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
       renderMandadosView();
@@ -643,10 +733,25 @@
       rowChips.classList.add("hidden");
     }
 
+    // Abas Pendentes / Concluídos
+    const totalPendentes = state.mandados.filter((m) => getEstagioMandado(m) !== "concluido").length;
+    const totalConcluidos = state.mandados.filter((m) => getEstagioMandado(m) === "concluido").length;
+    const tabPendBtn = document.getElementById("tabAppPendentes");
+    const tabConcBtn = document.getElementById("tabAppConcluidos");
+    if (tabPendBtn && tabConcBtn) {
+      tabPendBtn.textContent = `Pendentes (${totalPendentes})`;
+      tabConcBtn.textContent = `Concluídos (${totalConcluidos})`;
+      tabPendBtn.classList.toggle("active", state.activeTab !== "concluidos");
+      tabConcBtn.classList.toggle("active", state.activeTab === "concluidos");
+    }
+
     // Lista filtrada
     const qNorm = normalizeText(state.searchQuery);
     const badgeNorm = state.selectedBadgeFilter ? state.selectedBadgeFilter.trim().toUpperCase() : null;
     const filtrados = state.mandados.filter((item) => {
+      const est = getEstagioMandado(item);
+      const matchTab = state.activeTab === "concluidos" ? est === "concluido" : est !== "concluido";
+      if (!matchTab) return false;
       const matchBadge = !badgeNorm || String(item.badgeLabel || "").trim().toUpperCase() === badgeNorm;
       const matchText = !qNorm ||
         normalizeText(item.destinatario).includes(qNorm) ||
@@ -662,27 +767,58 @@
       listEl.innerHTML = `<p class="hint-text" style="text-align:center;margin-top:32px;">${
         state.mandados.length === 0
           ? "Nenhum mandado sincronizado ainda. Abra o painel do PJe no computador."
-          : "Nenhum mandado encontrado para o filtro atual."
+          : (state.activeTab === "concluidos" ? "Nenhum mandado concluído ainda. Arraste um card para concluir." : "Nenhum mandado pendente para o filtro atual.")
       }</p>`;
       return;
     }
 
+    const STAGE_META = {
+      nao_iniciado: { texto: "○", titulo: "Não iniciado" },
+      fazendo: { texto: "◐ Fazendo", titulo: "Fazendo" },
+      concluido: { texto: "✓ Concluído", titulo: "Concluído" }
+    };
+
     for (const item of filtrados) {
       const reg = findDiligenciaForMandado(state.diligencias, item);
+      const estagio = getEstagioMandado(item);
+      const metaEst = STAGE_META[estagio];
+      const isConcTab = state.activeTab === "concluidos";
+
+      const slot = document.createElement("div");
+      slot.className = `swipe-slot ${isConcTab ? "is-reopen" : ""}`;
+      const bgLabel = isConcTab ? "↩ Reabrir" : "✓ Concluir";
+      slot.innerHTML = `<div class="swipe-bg"><span>${bgLabel}</span><span>${bgLabel}</span></div>`;
+
       const card = document.createElement("div");
-      card.className = "mandado-card";
+      card.className = `mandado-card ${estagio !== "nao_iniciado" ? `status-${estagio}` : ""}`;
 
       const main = document.createElement("div");
       main.className = "mandado-card-main";
 
+      const topRow = document.createElement("div");
+      topRow.className = "mandado-card-top";
       if (item.badgeLabel) {
         const pill = document.createElement("span");
         pill.className = "badge-pill";
         pill.textContent = item.badgeLabel;
         pill.style.backgroundColor = item.badgeCor || "#1e40af";
         pill.style.color = item.badgeCorTexto || "#ffffff";
-        main.appendChild(pill);
+        topRow.appendChild(pill);
       }
+
+      const stagePill = document.createElement("span");
+      stagePill.className = `stage-pill stage-${estagio}`;
+      stagePill.textContent = metaEst.texto;
+      stagePill.title = metaEst.titulo;
+      stagePill.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const ordem = ["nao_iniciado", "fazendo", "concluido"];
+        const prox = ordem[(ordem.indexOf(estagio) + 1) % ordem.length];
+        setEstagioMandado(item, prox);
+        renderMandadosView();
+      });
+      topRow.appendChild(stagePill);
+      main.appendChild(topRow);
 
       const nome = document.createElement("div");
       nome.className = "mandado-nome";
@@ -723,8 +859,67 @@
         card.appendChild(chip);
       }
 
-      card.addEventListener("click", () => openMandadoDetail(item));
-      listEl.appendChild(card);
+      let startX = 0;
+      let startY = 0;
+      let deltaX = 0;
+      let swiping = false;
+      let moved = false;
+
+      card.addEventListener("touchstart", (ev) => {
+        if (ev.target.closest("button, .stage-pill")) return;
+        startX = ev.touches[0].clientX;
+        startY = ev.touches[0].clientY;
+        deltaX = 0;
+        swiping = false;
+        moved = false;
+      }, { passive: true });
+
+      card.addEventListener("touchmove", (ev) => {
+        if (!startX && !startY) return;
+        const dx = ev.touches[0].clientX - startX;
+        const dy = ev.touches[0].clientY - startY;
+        if (!swiping) {
+          if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            swiping = true;
+            moved = true;
+            card.classList.add("dragging");
+          } else if (Math.abs(dy) > 14) {
+            startX = 0;
+            startY = 0;
+            return;
+          }
+        }
+        if (swiping) {
+          deltaX = Math.max(-140, Math.min(140, dx));
+          card.style.transform = `translateX(${deltaX}px)`;
+        }
+      }, { passive: true });
+
+      card.addEventListener("touchend", () => {
+        if (swiping) {
+          card.classList.remove("dragging");
+          if (Math.abs(deltaX) >= 75) {
+            setEstagioMandado(item, isConcTab ? "nao_iniciado" : "concluido");
+            renderMandadosView();
+            return;
+          }
+          card.style.transform = "translateX(0)";
+        }
+        swiping = false;
+        startX = 0;
+        startY = 0;
+      });
+
+      card.addEventListener("click", () => {
+        if (moved) {
+          moved = false;
+          return;
+        }
+        openMandadoDetail(item);
+      });
+
+      slot.appendChild(card);
+      listEl.appendChild(slot);
     }
   }
 
@@ -953,6 +1148,7 @@
 
     const nowIso = toLocalIsoOffset(new Date().toISOString().slice(0, 10), new Date().toTimeString().slice(0, 5));
     writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: state.diligencias });
+    await setEstagioMandado(item, "fazendo", true, true);
 
     const btnSave = document.getElementById("btnSaveDiligencia");
     btnSave.disabled = true;
@@ -1114,6 +1310,14 @@
     });
 
     document.getElementById("btnSyncMandados").addEventListener("click", syncWithSupabaseVault);
+    document.getElementById("tabAppPendentes").addEventListener("click", () => {
+      state.activeTab = "pendentes";
+      renderMandadosView();
+    });
+    document.getElementById("tabAppConcluidos").addEventListener("click", () => {
+      state.activeTab = "concluidos";
+      renderMandadosView();
+    });
     document.getElementById("btnChangeFolder").addEventListener("click", () => {
       showView("syncKey");
       renderSyncKeySetupView();
