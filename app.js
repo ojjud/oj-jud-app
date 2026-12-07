@@ -35,7 +35,7 @@
       } else {
         localStorage.setItem(key, JSON.stringify(value));
       }
-    } catch {}
+    } catch { }
   }
 
   const DEFAULT_CT_CFG = {
@@ -484,7 +484,7 @@
         const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, agoraIso);
         state.diligencias = merged;
         writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: agoraIso, diligencias: merged });
-      } catch {}
+      } catch { }
     }
   }
 
@@ -566,7 +566,7 @@
               if (cep) partes.push(`CEP ${cep}`);
               addressStr = partes.join(" - ") || data.display_name || "";
             }
-          } catch {}
+          } catch { }
           if (!addressStr) {
             addressStr = `Lat ${lat.toFixed(6)}, Lng ${lng.toFixed(6)}`;
           }
@@ -783,11 +783,10 @@
     const listEl = document.getElementById("listMandados");
     listEl.innerHTML = "";
     if (filtrados.length === 0) {
-      listEl.innerHTML = `<p class="hint-text" style="text-align:center;margin-top:32px;">${
-        state.mandados.length === 0
-          ? "Nenhum mandado sincronizado ainda. Abra o painel do PJe no computador."
-          : (state.activeTab === "concluidos" ? "Nenhum mandado concluído ainda. Arraste um card para concluir." : "Nenhum mandado pendente para o filtro atual.")
-      }</p>`;
+      listEl.innerHTML = `<p class="hint-text" style="text-align:center;margin-top:32px;">${state.mandados.length === 0
+        ? "Nenhum mandado sincronizado ainda. Abra o painel do PJe no computador."
+        : (state.activeTab === "concluidos" ? "Nenhum mandado concluído ainda. Arraste um card para concluir." : "Nenhum mandado pendente para o filtro atual.")
+        }</p>`;
       return;
     }
 
@@ -1244,7 +1243,11 @@
 
     const nowIso = toLocalIsoOffset(new Date().toISOString().slice(0, 10), new Date().toTimeString().slice(0, 5));
     writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: state.diligencias });
-    await setEstagioMandado(item, "fazendo", true, true);
+    if (maisRecente.resultado === "positiva") {
+      await setEstagioMandado(item, "concluido", false, true);
+    } else {
+      await setEstagioMandado(item, "fazendo", true, true);
+    }
 
     const btnSave = document.getElementById("btnSaveDiligencia");
     btnSave.disabled = true;
@@ -1321,7 +1324,7 @@
         const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, nowIso, keysToDelete);
         state.diligencias = merged;
         writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: merged });
-      } catch {}
+      } catch { }
     }
   }
 
@@ -1573,6 +1576,6 @@
   }
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").catch(() => { });
   }
 })();
