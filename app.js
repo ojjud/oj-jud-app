@@ -56,7 +56,7 @@
     selectedMandado: null,
     activeTab: "pendentes",
     searchQuery: "",
-    selectedBadgeFilter: null,
+    selectedBadgeFilters: [],
     isSyncing: false,
     detailState: {
       resultado: "",
@@ -712,22 +712,24 @@
     rowChips.innerHTML = "";
     if (badges.length > 0) {
       rowChips.classList.remove("hidden");
+      const nenhumSelecionado = state.selectedBadgeFilters.length === 0;
       const btnAll = document.createElement("button");
       btnAll.type = "button";
-      btnAll.className = `filter-chip ${state.selectedBadgeFilter === null ? "active" : ""}`;
-      if (state.selectedBadgeFilter === null) {
+      btnAll.className = `filter-chip ${nenhumSelecionado ? "active" : ""}`;
+      if (nenhumSelecionado) {
         btnAll.style.background = "#1e40af";
         btnAll.style.color = "#fff";
       }
       btnAll.textContent = "Todos";
       btnAll.addEventListener("click", () => {
-        state.selectedBadgeFilter = null;
+        state.selectedBadgeFilters = [];
         renderMandadosView();
       });
       rowChips.appendChild(btnAll);
 
       for (const b of badges) {
-        const isSel = state.selectedBadgeFilter && state.selectedBadgeFilter.toUpperCase() === b.badgeLabel.toUpperCase();
+        const keyBadge = b.badgeLabel.trim().toUpperCase();
+        const isSel = state.selectedBadgeFilters.includes(keyBadge);
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = `filter-chip ${isSel ? "active" : ""}`;
@@ -737,7 +739,11 @@
           chip.style.color = b.badgeCorTexto || "#ffffff";
         }
         chip.addEventListener("click", () => {
-          state.selectedBadgeFilter = isSel ? null : b.badgeLabel;
+          if (isSel) {
+            state.selectedBadgeFilters = state.selectedBadgeFilters.filter((x) => x !== keyBadge);
+          } else {
+            state.selectedBadgeFilters = [...state.selectedBadgeFilters, keyBadge];
+          }
           renderMandadosView();
         });
         rowChips.appendChild(chip);
@@ -760,12 +766,12 @@
 
     // Lista filtrada
     const qNorm = normalizeText(state.searchQuery);
-    const badgeNorm = state.selectedBadgeFilter ? state.selectedBadgeFilter.trim().toUpperCase() : null;
+    const activeBadges = state.selectedBadgeFilters;
     const filtrados = state.mandados.filter((item) => {
       const est = getEstagioMandado(item);
       const matchTab = state.activeTab === "concluidos" ? est === "concluido" : est !== "concluido";
       if (!matchTab) return false;
-      const matchBadge = !badgeNorm || String(item.badgeLabel || "").trim().toUpperCase() === badgeNorm;
+      const matchBadge = activeBadges.length === 0 || activeBadges.includes(String(item.badgeLabel || "").trim().toUpperCase());
       const matchText = !qNorm ||
         normalizeText(item.destinatario).includes(qNorm) ||
         normalizeText(item.endereco).includes(qNorm) ||
