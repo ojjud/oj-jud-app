@@ -11,6 +11,7 @@
     mandados: "ojjud_pwa_mandados",
     diligencias: "ojjud_pwa_diligencias",
     estagios: "ojjud_pwa_estagios",
+    ctConfig: "ojjud_pwa_ct_cfg",
     includeCoords: "ojjud_pwa_include_coords"
   };
 
@@ -37,12 +38,23 @@
     } catch {}
   }
 
+  const DEFAULT_CT_CFG = {
+    ativo: true,
+    naoIniciadoNome: "○",
+    naoIniciadoCor: "#94a3b8",
+    fazendoNome: "Fazendo",
+    fazendoCor: "#f59e0b",
+    concluidoNome: "Concluído",
+    concluidoCor: "#16a34a"
+  };
+
   const state = {
     session: readJson(STORAGE_KEYS.session, null),
     syncE2eeKey: String(localStorage.getItem(STORAGE_KEYS.syncKey) || "").trim(),
     mandados: (readJson(STORAGE_KEYS.mandados, {}) || {}).mandados || [],
     diligencias: (readJson(STORAGE_KEYS.diligencias, {}) || {}).diligencias || {},
     estagios: readJson(STORAGE_KEYS.estagios, {}) || {},
+    ctConfig: { ...DEFAULT_CT_CFG, ...(readJson(STORAGE_KEYS.ctConfig, {}) || {}) },
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
     selectedMandado: null,
     activeTab: "pendentes",
@@ -661,6 +673,10 @@
         }
       }
       writeJson(STORAGE_KEYS.estagios, state.estagios);
+      if (payload?.controleTrabalhoConfig && typeof payload.controleTrabalhoConfig === "object") {
+        state.ctConfig = { ...DEFAULT_CT_CFG, ...payload.controleTrabalhoConfig };
+        writeJson(STORAGE_KEYS.ctConfig, state.ctConfig);
+      }
       state.mandados = lista;
       writeJson(STORAGE_KEYS.mandados, payload);
       if (statusEl) statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
@@ -733,14 +749,14 @@
       rowChips.classList.add("hidden");
     }
 
-    // Abas Pendentes / Concluídos
+    const ctCfg = { ...DEFAULT_CT_CFG, ...(state.ctConfig || {}) };
     const totalPendentes = state.mandados.filter((m) => getEstagioMandado(m) !== "concluido").length;
     const totalConcluidos = state.mandados.filter((m) => getEstagioMandado(m) === "concluido").length;
     const tabPendBtn = document.getElementById("tabAppPendentes");
     const tabConcBtn = document.getElementById("tabAppConcluidos");
     if (tabPendBtn && tabConcBtn) {
       tabPendBtn.textContent = `Pendentes (${totalPendentes})`;
-      tabConcBtn.textContent = `Concluídos (${totalConcluidos})`;
+      tabConcBtn.textContent = `${ctCfg.concluidoNome || "Concluído"} (${totalConcluidos})`;
       tabPendBtn.classList.toggle("active", state.activeTab !== "concluidos");
       tabConcBtn.classList.toggle("active", state.activeTab === "concluidos");
     }
@@ -773,9 +789,9 @@
     }
 
     const STAGE_META = {
-      nao_iniciado: { texto: "○", titulo: "Não iniciado" },
-      fazendo: { texto: "◐ Fazendo", titulo: "Fazendo" },
-      concluido: { texto: "✓ Concluído", titulo: "Concluído" }
+      nao_iniciado: { texto: ctCfg.naoIniciadoNome || "○", cor: ctCfg.naoIniciadoCor || "#94a3b8", titulo: ctCfg.naoIniciadoNome || "Não iniciado" },
+      fazendo: { texto: `◐ ${ctCfg.fazendoNome || "Fazendo"}`, cor: ctCfg.fazendoCor || "#f59e0b", titulo: ctCfg.fazendoNome || "Fazendo" },
+      concluido: { texto: `✓ ${ctCfg.concluidoNome || "Concluído"}`, cor: ctCfg.concluidoCor || "#16a34a", titulo: ctCfg.concluidoNome || "Concluído" }
     };
 
     for (const item of filtrados) {
@@ -786,11 +802,18 @@
 
       const slot = document.createElement("div");
       slot.className = `swipe-slot ${isConcTab ? "is-reopen" : ""}`;
-      const bgLabel = isConcTab ? "↩ Reabrir" : "✓ Concluir";
-      slot.innerHTML = `<div class="swipe-bg"><span>${bgLabel}</span><span>${bgLabel}</span></div>`;
+      if (!isConcTab) {
+        slot.style.background = ctCfg.concluidoCor || "#16a34a";
+      }
+      const bgLabel = isConcTab ? "↩ Reabrir" : `✓ ${ctCfg.concluidoNome || "Concluir"}`;
+      slot.innerHTML = `<div class="swipe-bg"><span>${escapeHtml(bgLabel)}</span><span>${escapeHtml(bgLabel)}</span></div>`;
 
       const card = document.createElement("div");
       card.className = `mandado-card ${estagio !== "nao_iniciado" ? `status-${estagio}` : ""}`;
+      if (estagio !== "nao_iniciado") {
+        card.style.borderLeft = `4px solid ${metaEst.cor}`;
+        card.style.background = `${metaEst.cor}14`;
+      }
 
       const main = document.createElement("div");
       main.className = "mandado-card-main";
@@ -810,6 +833,9 @@
       stagePill.className = `stage-pill stage-${estagio}`;
       stagePill.textContent = metaEst.texto;
       stagePill.title = metaEst.titulo;
+      stagePill.style.borderColor = metaEst.cor;
+      stagePill.style.color = metaEst.cor;
+      stagePill.style.backgroundColor = estagio === "nao_iniciado" ? "transparent" : `${metaEst.cor}1f`;
       stagePill.addEventListener("click", (ev) => {
         ev.stopPropagation();
         const ordem = ["nao_iniciado", "fazendo", "concluido"];
