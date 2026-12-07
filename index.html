@@ -36,43 +36,37 @@
       </div>
     </section>
 
-    <!-- TELA 2: CONFIGURAÇÃO DO GOOGLE DRIVE -->
-    <section id="viewDriveSetup" class="view hidden">
+    <!-- TELA 2: CONFIGURAÇÃO DA CHAVE E2EE -->
+    <section id="viewSyncKeySetup" class="view hidden">
       <header class="topbar">
-        <button type="button" id="btnDriveBackFolder" class="icon-btn hidden" title="Voltar pasta" aria-label="Voltar pasta">←</button>
         <div class="topbar-titles">
-          <div class="topbar-title">Pasta do Google Drive</div>
-          <div id="txtDriveBreadcrumb" class="topbar-sub">Meu Drive</div>
+          <div class="topbar-title">Sincronização Segura (E2EE)</div>
+          <div class="topbar-sub">Criptografia Ponta a Ponta</div>
         </div>
-        <button type="button" id="btnDriveCancelSetup" class="icon-btn hidden" title="Cancelar" aria-label="Cancelar">✕</button>
+        <button type="button" id="btnSyncKeyCancel" class="icon-btn hidden" title="Cancelar" aria-label="Cancelar">✕</button>
       </header>
       <main class="page-body">
-        <p class="hint-text">Toque numa pasta para abrir suas subpastas, ou toque em <strong>Usar</strong> na pasta de backup do OJ-JUD.</p>
+        <p class="hint-text">
+          Digite a mesma <strong>Chave / PIN de Sincronização</strong> que você configurou na extensão OJ-JUD no computador
+          (em <em>Configurações → Backup</em>).
+        </p>
 
-        <div id="boxConnectGoogle" class="card-block">
-          <button type="button" id="btnConnectGoogleDrive" class="btn btn-primary btn-full">
-            ☁️ Conectar Google Drive
+        <form id="formSyncKey" class="card-block">
+          <label class="field-label">
+            <span>Chave / PIN de Sincronização (E2EE)</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="password" id="inputSyncE2eeKey" placeholder="Mínimo 6 caracteres" autocomplete="off" style="flex:1;" required />
+              <button type="button" id="btnToggleSyncKey" class="btn btn-outline" style="padding:10px 12px;" title="Mostrar/ocultar">👁️</button>
+            </div>
+          </label>
+          <p id="syncKeyError" class="msg-error hidden"></p>
+          <button type="submit" id="btnSaveSyncKey" class="btn btn-primary btn-full">
+            🔒 Conectar e Sincronizar
           </button>
-          <div id="boxClientIdConfig" class="client-id-box hidden">
-            <label class="field-label">
-              <span>Google OAuth Web Client ID</span>
-              <input type="text" id="inputGoogleClientId" placeholder="xxxx.apps.googleusercontent.com" />
-            </label>
-            <p class="hint-small">Configure uma única vez no Google Cloud Console (Aplicativo da Web) com origem autorizada deste site.</p>
-          </div>
-        </div>
-
-        <div id="boxDriveBrowser" class="hidden">
-          <div class="search-wrap">
-            <input type="search" id="inputSearchDriveFolder" class="search-input" placeholder="Buscar qualquer pasta no Drive..." />
-          </div>
-          <button type="button" id="btnUseCurrentFolder" class="btn btn-primary btn-full hidden" style="margin-top:8px;">
-            ✓ Usar esta pasta
-          </button>
-          <div id="driveLoading" class="progress-bar hidden"></div>
-          <p id="driveError" class="msg-error hidden"></p>
-          <div id="listDriveFolders" class="list-stack" style="margin-top:10px;"></div>
-        </div>
+          <p class="hint-small" style="margin-top:10px;">
+            🔒 Seus mandados são criptografados localmente com AES-256-GCM. A chave nunca é enviada ao servidor.
+          </p>
+        </form>
       </main>
     </section>
 
@@ -81,11 +75,11 @@
       <header class="topbar">
         <div class="topbar-titles">
           <div class="topbar-title">Mandados</div>
-          <div id="txtMandadosFolder" class="topbar-sub">Drive: —</div>
+          <div id="txtMandadosFolder" class="topbar-sub">Supabase • 🔒 E2EE</div>
         </div>
         <div class="topbar-actions">
           <button type="button" id="btnSyncMandados" class="icon-btn" title="Atualizar" aria-label="Atualizar">↻</button>
-          <button type="button" id="btnChangeFolder" class="icon-btn" title="Trocar pasta" aria-label="Trocar pasta">📁</button>
+          <button type="button" id="btnChangeFolder" class="icon-btn" title="Chave E2EE" aria-label="Chave E2EE">🔐</button>
           <button type="button" id="btnOpenProfile" class="icon-btn" title="Perfil do usuário" aria-label="Perfil do usuário">👤</button>
         </div>
       </header>
@@ -198,7 +192,7 @@
         <h2 id="txtProfileName" class="modal-title">Oficial de Justiça</h2>
         <p id="txtProfileEmail" class="modal-sub">—</p>
         <hr class="divider" />
-        <p id="txtProfileFolder" class="modal-folder">Pasta Drive: —</p>
+        <p id="txtProfileFolder" class="modal-folder">Sincronização: Supabase + E2EE</p>
         <div class="modal-actions">
           <button type="button" id="btnCloseProfile" class="btn btn-text">Fechar</button>
           <button type="button" id="btnLogout" class="btn btn-danger">Sair da conta</button>

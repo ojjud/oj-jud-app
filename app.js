@@ -5,21 +5,12 @@
   const SUPABASE_ANON_KEY =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0eGVvdW5mcXFsYWt5a3NhcHJtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA0NTg1NzAsImV4cCI6MjEwNjAzNDU3MH0.WN1icUjxqlo1WaL9le3uKD3qzmHh_q3j9IIF2ExLklI";
 
-  // Client ID OAuth (Aplicativo da Web) do Google Cloud Console para o PWA.
-  // Pode ser preenchido aqui no código ou configurado na tela de conexão do Drive.
-  const DEFAULT_GOOGLE_WEB_CLIENT_ID = "801990574583-lu1qjrqhpguportqhei4l763slasctkj.apps.googleusercontent.com";
-  const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
-  const FILE_EXT_TO_APP = "sincroniza_ext_para_app.json";
-  const FILE_APP_TO_EXT = "sincroniza_app_para_ext.json";
-
   const STORAGE_KEYS = {
     session: "ojjud_pwa_session",
-    driveCfg: "ojjud_pwa_drive_cfg",
+    syncKey: "ojjud_pwa_sync_e2ee_key",
     mandados: "ojjud_pwa_mandados",
     diligencias: "ojjud_pwa_diligencias",
-    includeCoords: "ojjud_pwa_include_coords",
-    googleToken: "ojjud_pwa_google_token",
-    googleClientId: "ojjud_pwa_google_client_id"
+    includeCoords: "ojjud_pwa_include_coords"
   };
 
   // =========================================================================
@@ -47,17 +38,13 @@
 
   const state = {
     session: readJson(STORAGE_KEYS.session, null),
-    driveConfig: readJson(STORAGE_KEYS.driveCfg, null),
+    syncE2eeKey: String(localStorage.getItem(STORAGE_KEYS.syncKey) || "").trim(),
     mandados: (readJson(STORAGE_KEYS.mandados, {}) || {}).mandados || [],
     diligencias: (readJson(STORAGE_KEYS.diligencias, {}) || {}).diligencias || {},
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
-    googleToken: readJson(STORAGE_KEYS.googleToken, null),
-    googleClientId: localStorage.getItem(STORAGE_KEYS.googleClientId) || DEFAULT_GOOGLE_WEB_CLIENT_ID,
     selectedMandado: null,
     searchQuery: "",
     selectedBadgeFilter: null,
-    folderStack: [{ id: "root", name: "Meu Drive" }],
-    driveFolders: [],
     isSyncing: false,
     detailState: {
       resultado: "",
@@ -253,132 +240,202 @@
   }
 
   // =========================================================================
-  // GOOGLE DRIVE OAUTH2 (REDIRECT PARA ANDROID & SAFARI IOS) + API V3
+  // SUPABASE AUTO-REFRESH + COFRE E2EE (AES-256-GCM)
   // =========================================================================
 
-  function captureOAuthRedirectHash() {
-    const hash = window.location.hash || "";
-    if (!hash.includes("access_token=")) return;
-    const params = new URLSearchParams(hash.replace(/^#/, ""));
-    const token = params.get("access_token");
-    const expiresIn = Number(params.get("expires_in") || "3600");
-    if (token) {
-      state.googleToken = {
-        accessToken: token,
-        expiresAtMs: Date.now() + Math.max(60, expiresIn - 60) * 1000
-      };
-      writeJson(STORAGE_KEYS.googleToken, state.googleToken);
-      history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-  }
+  let _refreshPromise = null;
 
-  function hasValidGoogleToken() {
-    return Boolean(state.googleToken?.accessToken && Date.now() < (state.googleToken.expiresAtMs || 0));
-  }
-
-  function startGoogleDriveOAuth(promptConsent = false) {
-    const clientId = (document.getElementById("inputGoogleClientId")?.value || state.googleClientId || "").trim();
-    if (!clientId) {
-      const box = document.getElementById("boxClientIdConfig");
-      if (box) box.classList.remove("hidden");
-      throw new Error("Informe o Google OAuth Web Client ID para conectar ao Google Drive.");
-    }
-    state.googleClientId = clientId;
-    localStorage.setItem(STORAGE_KEYS.googleClientId, clientId);
-
-    const redirectUri = `${window.location.origin}${window.location.pathname}`;
-    const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-    authUrl.searchParams.set("client_id", clientId);
-    authUrl.searchParams.set("redirect_uri", redirectUri);
-    authUrl.searchParams.set("response_type", "token");
-    authUrl.searchParams.set("scope", DRIVE_SCOPE);
-    authUrl.searchParams.set("include_granted_scopes", "true");
-    if (promptConsent) authUrl.searchParams.set("prompt", "consent select_account");
-
-    window.location.href = authUrl.toString();
-  }
-
-  async function driveFetch(url, options = {}) {
-    if (!hasValidGoogleToken()) {
-      const err = new Error("Sessão do Google Drive expirada. Conecte novamente.");
-      err.code = "DRIVE_AUTH_REQUIRED";
+  async function ensureValidSupabaseSession() {
+    if (!state.session || !state.session.accessToken) {
+      const err = new Error("Sessão expirada. Faça login novamente.");
+      err.code = "AUTH_REQUIRED";
       throw err;
     }
-    const headers = new Headers(options.headers || {});
-    headers.set("Authorization", `Bearer ${state.googleToken.accessToken}`);
-    const res = await fetch(url, { ...options, headers });
-    if (res.status === 401) {
-      state.googleToken = null;
-      writeJson(STORAGE_KEYS.googleToken, null);
-      const err = new Error("Permissão do Google Drive expirada. Toque para reconectar.");
-      err.code = "DRIVE_AUTH_REQUIRED";
+    const nowSec = Math.floor(Date.now() / 1000);
+    if ((state.session.expiresAtEpochSec || 0) - nowSec >= 180) {
+      return state.session;
+    }
+    if (!state.session.refreshToken) {
+      const err = new Error("Sessão expirada. Faça login novamente.");
+      err.code = "AUTH_REQUIRED";
       throw err;
     }
-    return res;
-  }
+    if (_refreshPromise) return _refreshPromise;
 
-  async function listDriveFolders(queryName = "", parentId = "root") {
-    const baseQuery = "mimeType='application/vnd.google-apps.folder' and trashed=false";
-    const q = queryName.trim()
-      ? `${baseQuery} and name contains '${queryName.trim().replace(/'/g, "\\'")}'`
-      : `${baseQuery} and '${parentId}' in parents`;
-    const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&orderBy=name&pageSize=100`;
-
-    const folders = [];
-    if (!queryName.trim() && parentId === "root") {
+    _refreshPromise = (async () => {
       try {
-        const qDet = encodeURIComponent(`name = '${FILE_EXT_TO_APP}' and trashed = false`);
-        const rDet = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${qDet}&fields=files(id,parents)&pageSize=5`);
-        if (rDet.ok) {
-          const dDet = await rDet.json();
-          const parentDetected = dDet.files?.[0]?.parents?.[0];
-          if (parentDetected) {
-            const rFol = await driveFetch(`https://www.googleapis.com/drive/v3/files/${parentDetected}?fields=id,name`);
-            if (rFol.ok) {
-              const fObj = await rFol.json();
-              folders.push({ id: parentDetected, name: `${fObj.name || "Pasta OJ-JUD"} (detectada automaticamente)` });
-            }
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: "POST",
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ refresh_token: state.session.refreshToken })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (res.status === 400 || res.status === 401 || res.status === 403) {
+            state.session = null;
+            writeJson(STORAGE_KEYS.session, null);
+            const err = new Error("Sessão encerrada. Faça login novamente.");
+            err.code = "AUTH_REQUIRED";
+            throw err;
           }
+          throw new Error(data.error_description || data.msg || "Falha ao renovar sessão.");
         }
-      } catch {}
-    }
-
-    const resp = await driveFetch(url);
-    if (!resp.ok) throw new Error(`Erro ao listar pastas do Drive (${resp.status}).`);
-    const data = await resp.json();
-    for (const f of data.files || []) {
-      if (f.id && f.name && !folders.some((x) => x.id === f.id)) {
-        folders.push({ id: f.id, name: f.name });
+        state.session = {
+          accessToken: data.access_token || state.session.accessToken,
+          refreshToken: data.refresh_token || state.session.refreshToken,
+          userId: data.user?.id || state.session.userId,
+          email: data.user?.email || state.session.email,
+          nomeCompleto: state.session.nomeCompleto,
+          expiresAtEpochSec: Math.floor(Date.now() / 1000) + (data.expires_in || 3600)
+        };
+        writeJson(STORAGE_KEYS.session, state.session);
+        return state.session;
+      } finally {
+        _refreshPromise = null;
       }
+    })();
+
+    return _refreshPromise;
+  }
+
+  function bytesToBase64(bytes) {
+    let bin = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
     }
-    return folders;
+    return btoa(bin);
   }
 
-  async function findFileIdInFolder(folderId, fileName) {
-    const q = `'${folderId}' in parents and name = '${fileName}' and trashed = false`;
-    const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5`;
-    const resp = await driveFetch(url);
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    return data.files?.[0]?.id || null;
+  function base64ToBytes(b64) {
+    const bin = atob(String(b64 || "").trim());
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes;
   }
 
-  async function downloadFileJson(fileId) {
-    const resp = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
-    if (!resp.ok) throw new Error(`Falha ao baixar arquivo do Drive (${resp.status}).`);
-    return resp.json();
+  async function derivarChaveAes(passphrase, saltBytes, iteracoes = 120000) {
+    const keyMaterial = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(String(passphrase || "").trim()),
+      "PBKDF2",
+      false,
+      ["deriveKey"]
+    );
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: saltBytes, iterations: iteracoes, hash: "SHA-256" },
+      keyMaterial,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"]
+    );
   }
 
-  async function uploadDiligenciasMerged(folderId, localDiligencias, atualizadoEmIso, keysToDelete = []) {
-    const existingId = await findFileIdInFolder(folderId, FILE_APP_TO_EXT);
+  async function criptografarVaultPayload(obj, passphrase) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const iteracoes = 120000;
+    const key = await derivarChaveAes(passphrase, salt, iteracoes);
+    const encoded = new TextEncoder().encode(JSON.stringify(obj));
+    const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded);
+    return {
+      payload_enc: bytesToBase64(new Uint8Array(cipherBuf)),
+      iv: bytesToBase64(iv),
+      salt: bytesToBase64(salt),
+      kdf_iter: iteracoes,
+      versao: 1
+    };
+  }
+
+  async function descriptografarVaultPayload(row, passphrase) {
+    const salt = base64ToBytes(row.salt);
+    const iv = base64ToBytes(row.iv);
+    const cipherBytes = base64ToBytes(row.payload_enc);
+    const iteracoes = Number(row.kdf_iter) || 120000;
+    const key = await derivarChaveAes(passphrase, salt, iteracoes);
+    try {
+      const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipherBytes);
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    } catch {
+      const err = new Error("Chave / PIN de sincronização incorreta. Toque em 🔐 e digite a mesma chave configurada na extensão.");
+      err.code = "WRONG_E2EE_KEY";
+      throw err;
+    }
+  }
+
+  async function fetchVaultChannel(channel, passphrase) {
+    const sess = await ensureValidSupabaseSession();
+    const url = `${SUPABASE_URL}/rest/v1/app_sync_vault?user_id=eq.${encodeURIComponent(sess.userId)}&channel=eq.${encodeURIComponent(channel)}&select=payload_enc,iv,salt,kdf_iter,versao,updated_at,expires_at&limit=1`;
+    const resp = await fetch(url, {
+      method: "GET",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${sess.accessToken}`
+      }
+    });
+    if (!resp.ok) {
+      if (resp.status === 401) {
+        const err = new Error("Sessão expirada. Faça login novamente.");
+        err.code = "AUTH_REQUIRED";
+        throw err;
+      }
+      throw new Error(`Falha ao consultar cofre (${resp.status}).`);
+    }
+    const rows = await resp.json();
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const row = rows[0];
+    if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) return null;
+    return await descriptografarVaultPayload(row, passphrase);
+  }
+
+  async function upsertVaultChannel(channel, obj, passphrase) {
+    const sess = await ensureValidSupabaseSession();
+    const enc = await criptografarVaultPayload(obj, passphrase);
+    const agoraIso = new Date().toISOString();
+    const expiraIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/app_sync_vault?on_conflict=user_id,channel`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${sess.accessToken}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal"
+      },
+      body: JSON.stringify({
+        user_id: sess.userId,
+        channel,
+        payload_enc: enc.payload_enc,
+        iv: enc.iv,
+        salt: enc.salt,
+        kdf_iter: enc.kdf_iter,
+        versao: enc.versao,
+        updated_at: agoraIso,
+        expires_at: expiraIso
+      })
+    });
+    if (!resp.ok) {
+      if (resp.status === 401) {
+        const err = new Error("Sessão expirada. Faça login novamente.");
+        err.code = "AUTH_REQUIRED";
+        throw err;
+      }
+      throw new Error(`Falha ao gravar cofre criptografado (${resp.status}).`);
+    }
+  }
+
+  async function uploadDiligenciasMergedVault(passphrase, localDiligencias, atualizadoEmIso, keysToDelete = []) {
     let remoteMap = {};
-    if (existingId) {
-      try {
-        const remotePayload = await downloadFileJson(existingId);
-        remoteMap = remotePayload?.diligencias || {};
-      } catch {
-        remoteMap = {};
-      }
+    try {
+      const remotePayload = await fetchVaultChannel("app_to_ext", passphrase);
+      remoteMap = remotePayload?.diligencias || {};
+    } catch (e) {
+      if (e.code === "WRONG_E2EE_KEY" || e.code === "AUTH_REQUIRED") throw e;
+      remoteMap = {};
     }
 
     const merged = { ...remoteMap };
@@ -394,33 +451,7 @@
       atualizadoEm: atualizadoEmIso,
       diligencias: merged
     };
-    const jsonStr = JSON.stringify(payload, null, 2);
-
-    if (existingId) {
-      const resp = await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: jsonStr
-      });
-      if (!resp.ok) throw new Error(`Falha ao atualizar arquivo no Drive (${resp.status}).`);
-    } else {
-      const boundary = "ojjud_pwa_boundary_" + Date.now();
-      const metadata = JSON.stringify({
-        name: FILE_APP_TO_EXT,
-        mimeType: "application/json",
-        parents: [folderId]
-      });
-      const body =
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${jsonStr}\r\n--${boundary}--`;
-      const resp = await driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
-        method: "POST",
-        headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-        body
-      });
-      if (!resp.ok) throw new Error(`Falha ao criar arquivo no Drive (${resp.status}).`);
-    }
-
+    await upsertVaultChannel("app_to_ext", payload, passphrase);
     return merged;
   }
 
@@ -478,7 +509,7 @@
 
   const views = {
     login: document.getElementById("viewLogin"),
-    drive: document.getElementById("viewDriveSetup"),
+    syncKey: document.getElementById("viewSyncKeySetup"),
     mandados: document.getElementById("viewMandados"),
     detail: document.getElementById("viewDetail")
   };
@@ -494,9 +525,9 @@
       showView("login");
       return;
     }
-    if (!state.driveConfig || !hasValidGoogleToken()) {
-      showView("drive");
-      renderDriveSetupView();
+    if (!state.syncE2eeKey) {
+      showView("syncKey");
+      renderSyncKeySetupView();
       return;
     }
     if (state.selectedMandado) {
@@ -508,90 +539,14 @@
     renderMandadosView();
   }
 
-  function renderDriveSetupView() {
-    const connected = hasValidGoogleToken();
-    document.getElementById("boxConnectGoogle").classList.toggle("hidden", connected);
-    document.getElementById("boxDriveBrowser").classList.toggle("hidden", !connected);
-    document.getElementById("btnDriveCancelSetup").classList.toggle("hidden", !state.driveConfig);
-    document.getElementById("inputGoogleClientId").value = state.googleClientId || "";
-    if (!state.googleClientId) {
-      document.getElementById("boxClientIdConfig").classList.remove("hidden");
-    }
-
-    const current = state.folderStack[state.folderStack.length - 1];
-    document.getElementById("txtDriveBreadcrumb").textContent = state.folderStack.map((f) => f.name).join(" / ");
-    document.getElementById("btnDriveBackFolder").classList.toggle("hidden", state.folderStack.length <= 1);
-    const btnUseCur = document.getElementById("btnUseCurrentFolder");
-    const q = document.getElementById("inputSearchDriveFolder").value.trim();
-    btnUseCur.classList.toggle("hidden", current.id === "root" || Boolean(q));
-    btnUseCur.textContent = `✓ Usar esta pasta (${current.name})`;
-
-    if (connected && state.driveFolders.length === 0) {
-      loadFoldersUi(q, current.id);
-    } else {
-      renderDriveFolderList();
-    }
+  function renderSyncKeySetupView() {
+    document.getElementById("btnSyncKeyCancel").classList.toggle("hidden", !state.syncE2eeKey);
+    document.getElementById("inputSyncE2eeKey").value = state.syncE2eeKey || "";
+    document.getElementById("syncKeyError").classList.add("hidden");
   }
 
-  async function loadFoldersUi(queryName = "", parentId = "root") {
-    const loading = document.getElementById("driveLoading");
-    const errEl = document.getElementById("driveError");
-    loading.classList.remove("hidden");
-    errEl.classList.add("hidden");
-    try {
-      state.driveFolders = await listDriveFolders(queryName, parentId);
-      renderDriveFolderList();
-    } catch (e) {
-      errEl.textContent = e.message || "Erro ao listar pastas do Drive.";
-      errEl.classList.remove("hidden");
-      if (e.code === "DRIVE_AUTH_REQUIRED") {
-        renderApp();
-      }
-    } finally {
-      loading.classList.add("hidden");
-    }
-  }
-
-  function renderDriveFolderList() {
-    const listEl = document.getElementById("listDriveFolders");
-    listEl.innerHTML = "";
-    for (const folder of state.driveFolders) {
-      const card = document.createElement("div");
-      card.className = "folder-card";
-      card.innerHTML = `<span class="folder-name">📁 ${escapeHtml(folder.name)}</span>`;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn btn-outline";
-      btn.textContent = "Usar";
-      btn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        selectDriveFolder(folder);
-      });
-      card.appendChild(btn);
-      card.addEventListener("click", () => {
-        document.getElementById("inputSearchDriveFolder").value = "";
-        state.folderStack.push(folder);
-        state.driveFolders = [];
-        renderDriveSetupView();
-      });
-      listEl.appendChild(card);
-    }
-  }
-
-  function selectDriveFolder(folder) {
-    state.driveConfig = { folderId: folder.id, folderName: folder.name };
-    writeJson(STORAGE_KEYS.driveCfg, state.driveConfig);
-    renderApp();
-    syncWithDrive();
-  }
-
-  async function syncWithDrive() {
-    const folderId = state.driveConfig?.folderId;
-    if (!folderId || state.isSyncing) return;
-    if (!hasValidGoogleToken()) {
-      renderApp();
-      return;
-    }
+  async function syncWithSupabaseVault() {
+    if (!state.session || !state.syncE2eeKey || state.isSyncing) return;
 
     state.isSyncing = true;
     const progressEl = document.getElementById("syncProgress");
@@ -607,26 +562,25 @@
           new Date().toISOString().slice(0, 10),
           new Date().toTimeString().slice(0, 5)
         );
-        const merged = await uploadDiligenciasMerged(folderId, state.diligencias, nowIso);
+        const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, nowIso);
         state.diligencias = merged;
         writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: merged });
       }
 
-      const fileId = await findFileIdInFolder(folderId, FILE_EXT_TO_APP);
-      if (!fileId) {
-        throw new Error(`Arquivo ${FILE_EXT_TO_APP} ainda não encontrado nesta pasta.`);
+      const payload = await fetchVaultChannel("ext_to_app", state.syncE2eeKey);
+      if (!payload) {
+        throw new Error("Nenhum mandado sincronizado encontrado. Abra o painel do PJe na extensão e clique em 'Sincronizar Agora'.");
       }
-      const payload = await downloadFileJson(fileId);
       state.mandados = Array.isArray(payload?.mandados) ? payload.mandados : [];
       writeJson(STORAGE_KEYS.mandados, payload);
       if (statusEl) statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
       renderMandadosView();
     } catch (e) {
       if (errEl) {
-        errEl.textContent = e.message || "Erro ao sincronizar com o Google Drive.";
+        errEl.textContent = e.message || "Erro ao sincronizar com o Supabase.";
         errEl.classList.remove("hidden");
       }
-      if (e.code === "DRIVE_AUTH_REQUIRED") {
+      if (e.code === "AUTH_REQUIRED") {
         renderApp();
       }
     } finally {
@@ -636,7 +590,7 @@
   }
 
   function renderMandadosView() {
-    document.getElementById("txtMandadosFolder").textContent = `Drive: ${state.driveConfig?.folderName || "—"}`;
+    document.getElementById("txtMandadosFolder").textContent = "Supabase • 🔒 E2EE";
     const statusEl = document.getElementById("txtMandadosStatus");
     if (!statusEl.textContent) {
       statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
@@ -1003,16 +957,16 @@
     const btnSave = document.getElementById("btnSaveDiligencia");
     btnSave.disabled = true;
     try {
-      if (state.driveConfig?.folderId && hasValidGoogleToken()) {
-        const merged = await uploadDiligenciasMerged(state.driveConfig.folderId, state.diligencias, nowIso, chavesRemover);
+      if (state.session && state.syncE2eeKey) {
+        const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, nowIso, chavesRemover);
         state.diligencias = merged;
         writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: merged });
-        okEl.textContent = "Diligência registrada e salva no Google Drive!";
+        okEl.textContent = "Diligência criptografada e salva no Supabase!";
       } else {
-        okEl.textContent = "Salvo localmente. Será enviado ao Drive quando conectar.";
+        okEl.textContent = "Salvo localmente. Configure a chave E2EE para sincronizar.";
       }
     } catch {
-      okEl.textContent = "Salvo localmente. Será enviado ao Drive quando houver internet.";
+      okEl.textContent = "Salvo localmente. Será enviado ao Supabase quando houver internet.";
     } finally {
       btnSave.disabled = false;
       okEl.classList.remove("hidden");
@@ -1070,9 +1024,9 @@
     writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: state.diligencias });
     renderDetailView();
 
-    if (state.driveConfig?.folderId && hasValidGoogleToken()) {
+    if (state.session && state.syncE2eeKey) {
       try {
-        const merged = await uploadDiligenciasMerged(state.driveConfig.folderId, state.diligencias, nowIso, keysToDelete);
+        const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, nowIso, keysToDelete);
         state.diligencias = merged;
         writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: merged });
       } catch {}
@@ -1130,60 +1084,45 @@
       }
     });
 
-    document.getElementById("btnConnectGoogleDrive").addEventListener("click", () => {
-      const errEl = document.getElementById("driveError");
+    document.getElementById("btnToggleSyncKey").addEventListener("click", () => {
+      const inp = document.getElementById("inputSyncE2eeKey");
+      inp.type = inp.type === "password" ? "text" : "password";
+    });
+
+    document.getElementById("formSyncKey").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("inputSyncE2eeKey");
+      const errEl = document.getElementById("syncKeyError");
+      const chave = String(inp.value || "").trim();
       errEl.classList.add("hidden");
-      try {
-        startGoogleDriveOAuth(true);
-      } catch (e) {
-        errEl.textContent = e.message;
+      if (chave.length < 6) {
+        errEl.textContent = "A Chave / PIN deve ter pelo menos 6 caracteres.";
         errEl.classList.remove("hidden");
+        return;
       }
+      state.syncE2eeKey = chave;
+      localStorage.setItem(STORAGE_KEYS.syncKey, chave);
+      renderApp();
+      await syncWithSupabaseVault();
     });
 
-    document.getElementById("btnDriveBackFolder").addEventListener("click", () => {
-      if (state.folderStack.length > 1) {
-        state.folderStack.pop();
-        state.driveFolders = [];
-        document.getElementById("inputSearchDriveFolder").value = "";
-        renderDriveSetupView();
-      }
-    });
-
-    document.getElementById("btnDriveCancelSetup").addEventListener("click", () => {
-      if (state.driveConfig && hasValidGoogleToken()) {
+    document.getElementById("btnSyncKeyCancel").addEventListener("click", () => {
+      if (state.syncE2eeKey) {
         showView("mandados");
         renderMandadosView();
       }
     });
 
-    document.getElementById("btnUseCurrentFolder").addEventListener("click", () => {
-      const cur = state.folderStack[state.folderStack.length - 1];
-      if (cur && cur.id !== "root") selectDriveFolder(cur);
-    });
-
-    let driveSearchTimer = null;
-    document.getElementById("inputSearchDriveFolder").addEventListener("input", (e) => {
-      if (driveSearchTimer) clearTimeout(driveSearchTimer);
-      const q = e.target.value;
-      driveSearchTimer = setTimeout(() => {
-        const cur = state.folderStack[state.folderStack.length - 1];
-        loadFoldersUi(q, cur.id);
-      }, 300);
-    });
-
-    document.getElementById("btnSyncMandados").addEventListener("click", syncWithDrive);
+    document.getElementById("btnSyncMandados").addEventListener("click", syncWithSupabaseVault);
     document.getElementById("btnChangeFolder").addEventListener("click", () => {
-      state.folderStack = [{ id: "root", name: "Meu Drive" }];
-      state.driveFolders = [];
-      showView("drive");
-      renderDriveSetupView();
+      showView("syncKey");
+      renderSyncKeySetupView();
     });
 
     document.getElementById("btnOpenProfile").addEventListener("click", () => {
       document.getElementById("txtProfileName").textContent = state.session?.nomeCompleto || "Oficial de Justiça";
       document.getElementById("txtProfileEmail").textContent = state.session?.email || "—";
-      document.getElementById("txtProfileFolder").textContent = `Pasta Drive: ${state.driveConfig?.folderName || "—"}`;
+      document.getElementById("txtProfileFolder").textContent = "Sincronização: Supabase + E2EE (AES-256-GCM)";
       document.getElementById("modalProfile").classList.remove("hidden");
     });
 
@@ -1195,10 +1134,9 @@
       document.getElementById("modalProfile").classList.add("hidden");
       Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
       state.session = null;
-      state.driveConfig = null;
+      state.syncE2eeKey = "";
       state.mandados = [];
       state.diligencias = {};
-      state.googleToken = null;
       state.selectedMandado = null;
       renderApp();
     });
@@ -1327,12 +1265,11 @@
   // INICIALIZAÇÃO
   // =========================================================================
 
-  captureOAuthRedirectHash();
   bindEvents();
   renderApp();
 
-  if (state.session && state.driveConfig && hasValidGoogleToken()) {
-    syncWithDrive();
+  if (state.session && state.syncE2eeKey) {
+    syncWithSupabaseVault();
   }
 
   if ("serviceWorker" in navigator) {
