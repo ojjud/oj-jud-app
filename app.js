@@ -40,11 +40,8 @@
 
   const DEFAULT_CT_CFG = {
     ativo: true,
-    naoIniciadoNome: "○",
-    naoIniciadoCor: "#94a3b8",
-    fazendoNome: "Fazendo",
-    fazendoCor: "#f59e0b",
-    concluidoNome: "Concluído",
+    naoIniciadoCor: "#64748b",
+    fazendoCor: "#eab308",
     concluidoCor: "#16a34a"
   };
 
@@ -756,7 +753,7 @@
     const tabConcBtn = document.getElementById("tabAppConcluidos");
     if (tabPendBtn && tabConcBtn) {
       tabPendBtn.textContent = `Pendentes (${totalPendentes})`;
-      tabConcBtn.textContent = `${ctCfg.concluidoNome || "Concluído"} (${totalConcluidos})`;
+      tabConcBtn.textContent = `Concluídos (${totalConcluidos})`;
       tabPendBtn.classList.toggle("active", state.activeTab !== "concluidos");
       tabConcBtn.classList.toggle("active", state.activeTab === "concluidos");
     }
@@ -789,9 +786,19 @@
     }
 
     const STAGE_META = {
-      nao_iniciado: { texto: ctCfg.naoIniciadoNome || "○", cor: ctCfg.naoIniciadoCor || "#94a3b8", titulo: ctCfg.naoIniciadoNome || "Não iniciado" },
-      fazendo: { texto: `◐ ${ctCfg.fazendoNome || "Fazendo"}`, cor: ctCfg.fazendoCor || "#f59e0b", titulo: ctCfg.fazendoNome || "Fazendo" },
-      concluido: { texto: `✓ ${ctCfg.concluidoNome || "Concluído"}`, cor: ctCfg.concluidoCor || "#16a34a", titulo: ctCfg.concluidoNome || "Concluído" }
+      nao_iniciado: { cor: ctCfg.naoIniciadoCor || "#64748b", titulo: "Não iniciado" },
+      fazendo: { cor: ctCfg.fazendoCor || "#eab308", titulo: "Em andamento" },
+      concluido: { cor: ctCfg.concluidoCor || "#16a34a", titulo: "Concluído" }
+    };
+
+    const criarSvgStageApp = (estagio, cor) => {
+      let centro = "";
+      if (estagio === "fazendo") {
+        centro = `<polygon points="10.2,8.3 15.8,12 10.2,15.7" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linejoin="round" />`;
+      } else if (estagio === "concluido") {
+        centro = `<path d="M8.6 12.2 L11 14.5 L15.6 9.6" fill="none" stroke="${cor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`;
+      }
+      return `<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="${cor}" stroke-width="1.8" /><circle cx="12" cy="12" r="6.8" fill="none" stroke="${cor}" stroke-width="1.6" />${centro}</svg>`;
     };
 
     for (const item of filtrados) {
@@ -805,8 +812,8 @@
       if (!isConcTab) {
         slot.style.background = ctCfg.concluidoCor || "#16a34a";
       }
-      const bgLabel = isConcTab ? "↩ Reabrir" : `✓ ${ctCfg.concluidoNome || "Concluir"}`;
-      slot.innerHTML = `<div class="swipe-bg"><span>${escapeHtml(bgLabel)}</span><span>${escapeHtml(bgLabel)}</span></div>`;
+      const bgLabel = isConcTab ? "↩ Reabrir" : "✓ Concluir";
+      slot.innerHTML = `<div class="swipe-bg"><span>${bgLabel}</span><span>${bgLabel}</span></div>`;
 
       const card = document.createElement("div");
       card.className = `mandado-card ${estagio !== "nao_iniciado" ? `status-${estagio}` : ""}`;
@@ -831,11 +838,8 @@
 
       const stagePill = document.createElement("span");
       stagePill.className = `stage-pill stage-${estagio}`;
-      stagePill.textContent = metaEst.texto;
+      stagePill.innerHTML = criarSvgStageApp(estagio, metaEst.cor);
       stagePill.title = metaEst.titulo;
-      stagePill.style.borderColor = metaEst.cor;
-      stagePill.style.color = metaEst.cor;
-      stagePill.style.backgroundColor = estagio === "nao_iniciado" ? "transparent" : `${metaEst.cor}1f`;
       stagePill.addEventListener("click", (ev) => {
         ev.stopPropagation();
         const ordem = ["nao_iniciado", "fazendo", "concluido"];
