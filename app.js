@@ -801,6 +801,15 @@
       return `<svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="${cor}" stroke-width="1.8" /><circle cx="12" cy="12" r="6.8" fill="none" stroke="${cor}" stroke-width="1.6" />${centro}</svg>`;
     };
 
+    const blendHexWithWhite = (hex, ratio = 0.11) => {
+      const clean = String(hex || "").replace("#", "").trim();
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#ffffff";
+      const r = Math.round(255 * (1 - ratio) + parseInt(clean.slice(0, 2), 16) * ratio);
+      const g = Math.round(255 * (1 - ratio) + parseInt(clean.slice(2, 4), 16) * ratio);
+      const b = Math.round(255 * (1 - ratio) + parseInt(clean.slice(4, 6), 16) * ratio);
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+
     for (const item of filtrados) {
       const reg = findDiligenciaForMandado(state.diligencias, item);
       const estagio = getEstagioMandado(item);
@@ -809,9 +818,6 @@
 
       const slot = document.createElement("div");
       slot.className = `swipe-slot ${isConcTab ? "is-reopen" : ""}`;
-      if (!isConcTab) {
-        slot.style.background = ctCfg.concluidoCor || "#16a34a";
-      }
       const bgLabel = isConcTab ? "↩ Reabrir" : "✓ Concluir";
       slot.innerHTML = `<div class="swipe-bg"><span>${bgLabel}</span><span>${bgLabel}</span></div>`;
 
@@ -819,7 +825,7 @@
       card.className = `mandado-card ${estagio !== "nao_iniciado" ? `status-${estagio}` : ""}`;
       if (estagio !== "nao_iniciado") {
         card.style.borderLeft = `4px solid ${metaEst.cor}`;
-        card.style.background = `${metaEst.cor}14`;
+        card.style.background = blendHexWithWhite(metaEst.cor, 0.12);
       }
 
       const main = document.createElement("div");
@@ -835,6 +841,9 @@
         pill.style.color = item.badgeCorTexto || "#ffffff";
         topRow.appendChild(pill);
       }
+      if (topRow.childNodes.length > 0) {
+        main.appendChild(topRow);
+      }
 
       const stagePill = document.createElement("span");
       stagePill.className = `stage-pill stage-${estagio}`;
@@ -847,8 +856,7 @@
         setEstagioMandado(item, prox);
         renderMandadosView();
       });
-      topRow.appendChild(stagePill);
-      main.appendChild(topRow);
+      card.appendChild(stagePill);
 
       const nome = document.createElement("div");
       nome.className = "mandado-nome";
@@ -913,6 +921,10 @@
             swiping = true;
             moved = true;
             card.classList.add("dragging");
+            slot.classList.add("is-swiping");
+            if (!isConcTab) {
+              slot.style.background = ctCfg.concluidoCor || "#16a34a";
+            }
           } else if (Math.abs(dy) > 14) {
             startX = 0;
             startY = 0;
@@ -928,6 +940,8 @@
       card.addEventListener("touchend", () => {
         if (swiping) {
           card.classList.remove("dragging");
+          slot.classList.remove("is-swiping");
+          slot.style.background = "";
           if (Math.abs(deltaX) >= 75) {
             setEstagioMandado(item, isConcTab ? "nao_iniciado" : "concluido");
             renderMandadosView();

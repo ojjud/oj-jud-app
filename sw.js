@@ -1,4 +1,4 @@
-const CACHE_NAME = "oj-jud-pwa-v8";
+const CACHE_NAME = "oj-jud-pwa-v9";
 const APP_SHELL = [
   "./",
   "./index.html",

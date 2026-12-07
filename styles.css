@@ -372,6 +372,7 @@ body {
 
 .status-chip {
   flex-shrink: 0;
+  margin-top: 14px;
   padding: 5px 10px;
   border-radius: 10px;
   font-size: 12px;
@@ -625,11 +626,15 @@ body {
 .swipe-slot {
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 14px;
+  background: transparent;
+}
+
+.swipe-slot.is-swiping {
   background: #16a34a;
 }
 
-.swipe-slot.is-reopen {
+.swipe-slot.is-swiping.is-reopen {
   background: #475569;
 }
 
@@ -644,10 +649,17 @@ body {
   font-weight: 700;
   font-size: 13px;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.swipe-slot.is-swiping .swipe-bg {
+  opacity: 1;
 }
 
 .swipe-slot .mandado-card {
   position: relative;
+  z-index: 1;
   transition: transform 0.2s ease, background-color 0.15s ease;
   touch-action: pan-y;
 }
@@ -657,24 +669,28 @@ body {
 }
 
 .mandado-card.status-fazendo {
-  background: #fffbeb;
-  border-left: 4px solid #f59e0b;
+  background: #fef9e7;
+  border-left: 4px solid #eab308;
 }
 
 .mandado-card.status-concluido {
-  background: #f0fdf4;
+  background: #eaf7ee;
   border-left: 4px solid #16a34a;
 }
 
 .mandado-card-top {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
+  padding-right: 30px;
 }
 
 .stage-pill {
+  position: absolute;
+  top: 11px;
+  right: 12px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -686,6 +702,5 @@ body {
   user-select: none;
   border: none;
   background: transparent;
-  margin-left: auto;
   flex-shrink: 0;
 }
