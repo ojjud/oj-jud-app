@@ -577,7 +577,7 @@
       renderMandadosView();
     } catch (e) {
       if (errEl) {
-        errEl.textContent = e.message || "Erro ao sincronizar com o Supabase.";
+        errEl.textContent = e.message || "Erro ao sincronizar os dados.";
         errEl.classList.remove("hidden");
       }
       if (e.code === "AUTH_REQUIRED") {
@@ -590,7 +590,7 @@
   }
 
   function renderMandadosView() {
-    document.getElementById("txtMandadosFolder").textContent = "Supabase • 🔒 E2EE";
+    document.getElementById("txtMandadosFolder").textContent = "Sincronização • 🔒 E2EE";
     const statusEl = document.getElementById("txtMandadosStatus");
     if (!statusEl.textContent) {
       statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
@@ -961,12 +961,12 @@
         const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, nowIso, chavesRemover);
         state.diligencias = merged;
         writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: merged });
-        okEl.textContent = "Diligência criptografada e salva no Supabase!";
+        okEl.textContent = "Diligência criptografada e sincronizada!";
       } else {
         okEl.textContent = "Salvo localmente. Configure a chave E2EE para sincronizar.";
       }
     } catch {
-      okEl.textContent = "Salvo localmente. Será enviado ao Supabase quando houver internet.";
+      okEl.textContent = "Salvo localmente. Será sincronizado quando houver internet.";
     } finally {
       btnSave.disabled = false;
       okEl.classList.remove("hidden");
@@ -1122,7 +1122,7 @@
     document.getElementById("btnOpenProfile").addEventListener("click", () => {
       document.getElementById("txtProfileName").textContent = state.session?.nomeCompleto || "Oficial de Justiça";
       document.getElementById("txtProfileEmail").textContent = state.session?.email || "—";
-      document.getElementById("txtProfileFolder").textContent = "Sincronização: Supabase + E2EE (AES-256-GCM)";
+      document.getElementById("txtProfileFolder").textContent = "Sincronização: 🔒 E2EE (AES-256-GCM)";
       document.getElementById("modalProfile").classList.remove("hidden");
     });
 
