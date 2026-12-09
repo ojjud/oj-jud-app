@@ -61,6 +61,7 @@
     detailState: {
       resultado: "",
       tentativaIdEditando: null,
+      manualDateTimeEdited: false,
       latitude: null,
       longitude: null
     }
@@ -1018,12 +1019,22 @@
     }
   }
 
+  function syncLiveDetailClock() {
+    if (!state.selectedMandado || state.detailState.tentativaIdEditando || state.detailState.manualDateTimeEdited) return;
+    const parts = parseIsoToDateTimeParts("");
+    const dateEl = document.getElementById("inputDetailDate");
+    const timeEl = document.getElementById("inputDetailTime");
+    if (dateEl && dateEl.value !== parts.date) dateEl.value = parts.date;
+    if (timeEl && timeEl.value !== parts.time) timeEl.value = parts.time;
+  }
+
   function openMandadoDetail(item) {
     state.selectedMandado = item;
     const reg = findDiligenciaForMandado(state.diligencias, item);
     state.detailState = {
       resultado: "",
       tentativaIdEditando: null,
+      manualDateTimeEdited: false,
       latitude: reg?.latitude ?? null,
       longitude: reg?.longitude ?? null
     };
@@ -1056,6 +1067,7 @@
     docEl.classList.toggle("hidden", !docFmt);
 
     const endAtual = document.getElementById("inputDetailEndereco").value.trim();
+    syncLiveDetailClock();
     const endOrig = String(item.endereco || "").trim();
     document.getElementById("btnRestoreEndereco").classList.toggle("hidden", !endOrig || endAtual === endOrig);
     document.getElementById("btnDetailMaps").classList.toggle("hidden", !endAtual);
@@ -1167,6 +1179,7 @@
       return;
     }
 
+    syncLiveDetailClock();
     const endOrig = String(item.endereco || "").trim();
     const endNovo = document.getElementById("inputDetailEndereco").value.trim();
     const foiAlterado = Boolean(endNovo && endNovo !== endOrig);
@@ -1269,6 +1282,7 @@
 
     // Limpa campos para possível nova tentativa mantendo na mesma tela
     state.detailState.tentativaIdEditando = null;
+    state.detailState.manualDateTimeEdited = false;
     state.detailState.resultado = "";
     const partsNow = parseIsoToDateTimeParts("");
     document.getElementById("inputDetailDate").value = partsNow.date;
@@ -1535,6 +1549,7 @@
 
     document.getElementById("btnNovaTentativa").addEventListener("click", () => {
       state.detailState.tentativaIdEditando = null;
+      state.detailState.manualDateTimeEdited = false;
       state.detailState.resultado = "";
       const parts = parseIsoToDateTimeParts("");
       document.getElementById("inputDetailDate").value = parts.date;
@@ -1543,6 +1558,19 @@
       document.getElementById("inputAnotacoes").value = "";
       document.getElementById("detailError").classList.add("hidden");
       renderDetailView();
+    });
+
+    const marcarDataHoraManual = () => {
+      state.detailState.manualDateTimeEdited = true;
+    };
+    document.getElementById("inputDetailDate").addEventListener("input", marcarDataHoraManual);
+    document.getElementById("inputDetailTime").addEventListener("input", marcarDataHoraManual);
+    document.getElementById("inputDetailDate").addEventListener("change", marcarDataHoraManual);
+    document.getElementById("inputDetailTime").addEventListener("change", marcarDataHoraManual);
+
+    setInterval(syncLiveDetailClock, 1000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) syncLiveDetailClock();
     });
 
     // Modal Maps
