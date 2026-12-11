@@ -13,6 +13,9 @@
     estagios: "ojjud_pwa_estagios",
     ctConfig: "ojjud_pwa_ct_cfg",
     calConfig: "ojjud_pwa_cal_cfg",
+    tiposOptions: "ojjud_pwa_tipos_opt",
+    tiposEditados: "ojjud_pwa_tipos_edit",
+    sortBy: "ojjud_pwa_sort_by",
     includeCoords: "ojjud_pwa_include_coords"
   };
 
@@ -54,6 +57,9 @@
     estagios: readJson(STORAGE_KEYS.estagios, {}) || {},
     ctConfig: { ...DEFAULT_CT_CFG, ...(readJson(STORAGE_KEYS.ctConfig, {}) || {}) },
     calConfig: readJson(STORAGE_KEYS.calConfig, {}) || {},
+    tiposOptions: readJson(STORAGE_KEYS.tiposOptions, []) || [],
+    tiposEditados: readJson(STORAGE_KEYS.tiposEditados, {}) || {},
+    sortBy: localStorage.getItem(STORAGE_KEYS.sortBy) || "nome",
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
     selectedMandado: null,
     activeTab: "pendentes",
@@ -266,22 +272,22 @@
       guard++;
     }
 
-    const ddMm = `${String(dataAud.getDate()).padStart(2, "0")}/${String(dataAud.getMonth() + 1).padStart(2, "0")}`;
+    const ddMmAa = `${String(dataAud.getDate()).padStart(2, "0")}/${String(dataAud.getMonth() + 1).padStart(2, "0")}/${String(dataAud.getFullYear()).slice(-2)}`;
     const hojeTime = hoje.getTime();
     const audTime = dataAud.getTime();
     const limTime = diaLimite.getTime();
 
     if (hojeTime > audTime) {
-      return { status: "encerrada", label: `📅 ${ddMm} • Encerrada` };
+      return { status: "encerrada", label: `AUD ${ddMmAa} • Encerrada` };
     }
     if (hojeTime === audTime) {
-      return { status: "audiencia_hoje", label: `🚨 Aud. hoje (${ddMm})` };
+      return { status: "audiencia_hoje", label: `🚨 Aud. hoje (${ddMmAa})` };
     }
     if (hojeTime > limTime) {
-      return { status: "no_quinquidio", label: `⚠️ ${ddMm} • Quinquídio` };
+      return { status: "no_quinquidio", label: `⚠️ AUD ${ddMmAa} • Quinquídio` };
     }
     if (hojeTime === limTime) {
-      return { status: "hoje_limite", label: `⏰ ${ddMm} • Limite hoje` };
+      return { status: "hoje_limite", label: `⏰ AUD ${ddMmAa} • Limite hoje` };
     }
 
     let diasUteisRest = 0;
@@ -294,7 +300,7 @@
     }
     return {
       status: diasUteisRest <= 5 ? "atencao" : "ok",
-      label: `📅 ${ddMm} • ${diasUteisRest}d`
+      label: `AUD ${ddMmAa} • ${diasUteisRest}d`
     };
   }
 
@@ -642,14 +648,17 @@
   async function uploadDiligenciasMergedVault(passphrase, localDiligencias, atualizadoEmIso, keysToDelete = []) {
     let remoteMap = {};
     let remoteEstagios = {};
+    let remoteTipos = {};
     try {
       const remotePayload = await fetchVaultChannel("app_to_ext", passphrase);
       remoteMap = remotePayload?.diligencias || {};
       remoteEstagios = remotePayload?.estagios || {};
+      remoteTipos = remotePayload?.tiposEditados || {};
     } catch (e) {
       if (e.code === "WRONG_E2EE_KEY" || e.code === "AUTH_REQUIRED") throw e;
       remoteMap = {};
       remoteEstagios = {};
+      remoteTipos = {};
     }
 
     const merged = { ...remoteMap };
@@ -673,14 +682,67 @@
     state.estagios = mergedEstagios;
     writeJson(STORAGE_KEYS.estagios, state.estagios);
 
+    const mergedTipos = { ...remoteTipos };
+    for (const [k, v] of Object.entries(state.tiposEditados || {})) {
+      if (!v) continue;
+      const rem = mergedTipos[k];
+      const tsLoc = v.atualizadoEm ? Date.parse(v.atualizadoEm) : 0;
+      const tsRem = rem?.atualizadoEm ? Date.parse(rem.atualizadoEm) : 0;
+      if (!rem || tsLoc >= tsRem) {
+        mergedTipos[k] = { ...v, pendenteEnvio: false };
+      }
+    }
+    state.tiposEditados = mergedTipos;
+    writeJson(STORAGE_KEYS.tiposEditados, state.tiposEditados);
+
     const payload = {
       versao: 1,
       atualizadoEm: atualizadoEmIso,
       diligencias: merged,
-      estagios: mergedEstagios
+      estagios: mergedEstagios,
+      tiposEditados: mergedTipos
     };
     await upsertVaultChannel("app_to_ext", payload, passphrase);
     return merged;
+  }
+
+  async function salvarTipoMandadoApp(item, opcao) {
+    if (!item || !opcao?.label) return;
+    const agoraIso = new Date().toISOString();
+    const key = getStableKey(item) || getProcessDestKey(item);
+    if (!key || key === "|") return;
+    const labelFinal = String(opcao.label).trim().toUpperCase();
+    const corFinal = String(opcao.cor || "#64748b").trim();
+    const corTextoFinal = String(opcao.corTexto || "#ffffff").trim();
+    const tipoAtoFinal = String(opcao.tipoAto || "outro").trim();
+
+    item.badgeLabel = labelFinal;
+    item.badgeCor = corFinal;
+    item.badgeCorTexto = corTextoFinal;
+    item.badgeAtualizadoEm = agoraIso;
+
+    state.tiposEditados[key] = {
+      idMandado: String(item.idMandado || "").trim(),
+      docId: String(item.docId || "").trim(),
+      numeroProcesso: String(item.numeroProcesso || "").trim(),
+      destinatario: String(item.destinatario || "").trim(),
+      badgeLabel: labelFinal,
+      badgeCor: corFinal,
+      badgeCorTexto: corTextoFinal,
+      tipoAto: tipoAtoFinal,
+      atualizadoEm: agoraIso,
+      pendenteEnvio: true
+    };
+    writeJson(STORAGE_KEYS.tiposEditados, state.tiposEditados);
+    writeJson(STORAGE_KEYS.mandados, { versao: 1, atualizadoEm: agoraIso, mandados: state.mandados });
+
+    if (state.session && state.syncE2eeKey) {
+      try {
+        const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, agoraIso);
+        state.diligencias = merged;
+        writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: agoraIso, diligencias: merged });
+      } catch {}
+    }
   }
 
   // =========================================================================
@@ -786,7 +848,8 @@
     try {
       const hasPendingDil = Object.values(state.diligencias).some((d) => d && d.pendenteEnvio);
       const hasPendingEst = Object.values(state.estagios || {}).some((e) => e && e.pendenteEnvio);
-      if (hasPendingDil || hasPendingEst) {
+      const hasPendingTipos = Object.values(state.tiposEditados || {}).some((t) => t && t.pendenteEnvio);
+      if (hasPendingDil || hasPendingEst || hasPendingTipos) {
         const nowIso = toLocalIsoOffset(
           new Date().toISOString().slice(0, 10),
           new Date().toTimeString().slice(0, 5)
@@ -828,6 +891,23 @@
       if (payload?.calendarioForenseConfig && typeof payload.calendarioForenseConfig === "object") {
         state.calConfig = payload.calendarioForenseConfig;
         writeJson(STORAGE_KEYS.calConfig, state.calConfig);
+      }
+      if (Array.isArray(payload?.tiposMandadosOpcoes) && payload.tiposMandadosOpcoes.length > 0) {
+        state.tiposOptions = payload.tiposMandadosOpcoes;
+        writeJson(STORAGE_KEYS.tiposOptions, state.tiposOptions);
+      }
+      for (const m of lista) {
+        const key = getStableKey(m);
+        const locTipo = (key && state.tiposEditados[key]) || null;
+        if (locTipo) {
+          const tsLocT = locTipo.atualizadoEm ? Date.parse(locTipo.atualizadoEm) : 0;
+          const tsExtT = m.badgeAtualizadoEm ? Date.parse(m.badgeAtualizadoEm) : 0;
+          if (tsLocT >= tsExtT) {
+            m.badgeLabel = locTipo.badgeLabel;
+            m.badgeCor = locTipo.badgeCor;
+            m.badgeCorTexto = locTipo.badgeCorTexto;
+          }
+        }
       }
       state.mandados = lista;
       writeJson(STORAGE_KEYS.mandados, payload);
@@ -935,6 +1015,36 @@
       return matchBadge && matchText;
     });
 
+    const sortSelectEl = document.getElementById("selectSortMandados");
+    if (sortSelectEl && sortSelectEl.value !== state.sortBy) {
+      sortSelectEl.value = state.sortBy;
+    }
+
+    const parseDataCumprimentoMs = (item) => {
+      const raw = String(item?.prazo || item?.dataAudiencia || "").trim();
+      if (!raw) return Number.MAX_SAFE_INTEGER;
+      const mBr = raw.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      if (mBr) return new Date(Number(mBr[3]), Number(mBr[2]) - 1, Number(mBr[1])).getTime();
+      const mIso = raw.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (mIso) return new Date(Number(mIso[1]), Number(mIso[2]) - 1, Number(mIso[3])).getTime();
+      return Number.MAX_SAFE_INTEGER;
+    };
+
+    filtrados.sort((a, b) => {
+      if (state.sortBy === "prazo") {
+        const da = parseDataCumprimentoMs(a);
+        const db = parseDataCumprimentoMs(b);
+        if (da !== db) return da - db;
+      } else if (state.sortBy === "endereco") {
+        const ea = String(a.endereco || "\uffff").localeCompare(String(b.endereco || "\uffff"), "pt-BR");
+        if (ea !== 0) return ea;
+      } else if (state.sortBy === "processo") {
+        const pa = String(a.numeroProcesso || "\uffff").localeCompare(String(b.numeroProcesso || "\uffff"), "pt-BR");
+        if (pa !== 0) return pa;
+      }
+      return String(a.destinatario || "").localeCompare(String(b.destinatario || ""), "pt-BR");
+    });
+
     const listEl = document.getElementById("listMandados");
     listEl.innerHTML = "";
     if (filtrados.length === 0) {
@@ -1023,6 +1133,11 @@
         pill.textContent = item.badgeLabel;
         pill.style.backgroundColor = item.badgeCor || "#1e40af";
         pill.style.color = item.badgeCorTexto || "#ffffff";
+        pill.title = "Toque para alterar o tipo do mandado";
+        pill.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          abrirModalEditarBadge(item);
+        });
         topRow.appendChild(pill);
       }
       if (item.dataAudiencia) {
@@ -1511,6 +1626,46 @@
 
   let _mapsRawAddress = "";
 
+  let _editingBadgeItem = null;
+
+  function abrirModalEditarBadge(item) {
+    _editingBadgeItem = item;
+    const modal = document.getElementById("modalEditBadge");
+    const grid = document.getElementById("gridBadgeOptions");
+    const txtSub = document.getElementById("txtEditBadgeMandado");
+    const inpCustom = document.getElementById("inputCustomBadgeLabel");
+    if (!modal || !grid) return;
+
+    if (txtSub) txtSub.textContent = item.destinatario || item.numeroProcesso || "";
+    if (inpCustom) inpCustom.value = "";
+
+    const fallbackOps = [
+      { label: "PESQUISA PATRIMONIAL", tipoAto: "pesquisa", cor: "#10b981", corTexto: "#ffffff" },
+      { label: "CITAÇÃO", tipoAto: "citacao", cor: "#2563eb", corTexto: "#ffffff" },
+      { label: "INTIMAÇÃO", tipoAto: "intimacao", cor: "#eab308", corTexto: "#1e293b" },
+      { label: "NOTIFICAÇÃO", tipoAto: "notificacao", cor: "#f97316", corTexto: "#ffffff" },
+      { label: "PENHORA", tipoAto: "penhora", cor: "#7c3aed", corTexto: "#ffffff" },
+      { label: "OUTRO", tipoAto: "outro", cor: "#64748b", corTexto: "#ffffff" }
+    ];
+    const opcoes = Array.isArray(state.tiposOptions) && state.tiposOptions.length > 0 ? state.tiposOptions : fallbackOps;
+    grid.innerHTML = "";
+    for (const op of opcoes) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "badge-opt-btn";
+      btn.textContent = op.label;
+      btn.style.background = op.cor || "#64748b";
+      btn.style.color = op.corTexto || "#ffffff";
+      btn.addEventListener("click", () => {
+        modal.classList.add("hidden");
+        salvarTipoMandadoApp(item, op);
+        renderMandadosView();
+      });
+      grid.appendChild(btn);
+    }
+    modal.classList.remove("hidden");
+  }
+
   function openMapsDialog(rawAddr) {
     _mapsRawAddress = String(rawAddr || "").trim();
     document.getElementById("inputMapsAddress").value = cleanAddressForMaps(_mapsRawAddress);
@@ -1586,6 +1741,21 @@
     });
 
     document.getElementById("btnSyncMandados").addEventListener("click", syncWithSupabaseVault);
+    document.getElementById("selectSortMandados").addEventListener("change", (e) => {
+      state.sortBy = e.target.value || "nome";
+      localStorage.setItem(STORAGE_KEYS.sortBy, state.sortBy);
+      renderMandadosView();
+    });
+    document.getElementById("btnCancelEditBadge").addEventListener("click", () => {
+      document.getElementById("modalEditBadge").classList.add("hidden");
+    });
+    document.getElementById("btnSaveCustomBadge").addEventListener("click", () => {
+      const lbl = String(document.getElementById("inputCustomBadgeLabel").value || "").trim().toUpperCase();
+      if (!lbl || !_editingBadgeItem) return;
+      document.getElementById("modalEditBadge").classList.add("hidden");
+      salvarTipoMandadoApp(_editingBadgeItem, { label: lbl, tipoAto: "outro", cor: "#dc2626", corTexto: "#ffffff" });
+      renderMandadosView();
+    });
     document.getElementById("tabAppPendentes").addEventListener("click", () => {
       state.activeTab = "pendentes";
       renderMandadosView();

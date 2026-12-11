@@ -700,9 +700,9 @@ body {
 }
 
 .aud-pill.status-ok {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
-  color: #047857;
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
 }
 
 .aud-pill.status-atencao {
@@ -778,6 +778,40 @@ body {
   align-items: center;
   gap: 10px;
   max-width: calc(100vw - 32px);
+}
+
+.status-sort-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+
+.sort-select {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 175px;
+}
+
+.badge-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.badge-opt-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 .app-toast-btn {

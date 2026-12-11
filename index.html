@@ -94,7 +94,15 @@
           <button type="button" id="btnClearSearch" class="search-clear hidden" aria-label="Limpar busca">✕</button>
         </div>
         <div id="rowBadgeFilters" class="chips-row hidden"></div>
-        <p id="txtMandadosStatus" class="status-line"></p>
+        <div class="status-sort-row">
+          <p id="txtMandadosStatus" class="status-line" style="margin:0;"></p>
+          <select id="selectSortMandados" class="sort-select" aria-label="Ordenar mandados">
+            <option value="nome">↕ Nome (A–Z)</option>
+            <option value="prazo">↕ Data de cumprimento</option>
+            <option value="endereco">↕ Endereço (A–Z)</option>
+            <option value="processo">↕ Processo</option>
+          </select>
+        </div>
         <p id="txtMandadosError" class="msg-error hidden"></p>
         <div id="listMandados" class="list-stack"></div>
       </main>
@@ -223,6 +231,22 @@
         <div class="row-end" style="margin-top:6px;">
           <button type="button" id="btnMapsCancel" class="btn btn-text">Cancelar</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ALTERAR TIPO DO MANDADO -->
+  <div id="modalEditBadge" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-left">
+      <h2 class="modal-title" style="text-align:left;margin-bottom:4px;">Alterar Tipo do Mandado</h2>
+      <p id="txtEditBadgeMandado" class="hint-small" style="margin-bottom:10px;"></p>
+      <div id="gridBadgeOptions" class="badge-options-grid"></div>
+      <div class="row-gap" style="margin-top:10px;">
+        <input type="text" id="inputCustomBadgeLabel" class="search-input" placeholder="Ou digite outro tipo..." style="flex:1;padding:8px 10px;" />
+        <button type="button" id="btnSaveCustomBadge" class="btn btn-primary" style="padding:8px 14px;font-size:13px;">Salvar</button>
+      </div>
+      <div class="row-end" style="margin-top:8px;">
+        <button type="button" id="btnCancelEditBadge" class="btn btn-text">Fechar</button>
       </div>
     </div>
   </div>
