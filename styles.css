@@ -319,10 +319,16 @@ body {
   border-radius: 14px;
   padding: 13px 14px;
   display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.mandado-card-body-row {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  cursor: pointer;
 }
 
 .mandado-card-main {
@@ -372,7 +378,6 @@ body {
 
 .status-chip {
   flex-shrink: 0;
-  margin-top: 14px;
   padding: 5px 10px;
   border-radius: 10px;
   font-size: 12px;

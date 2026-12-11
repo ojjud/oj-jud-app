@@ -1173,7 +1173,7 @@
         }
       }
       if (topRow.childNodes.length > 0) {
-        main.appendChild(topRow);
+        card.appendChild(topRow);
       }
 
       const stagePill = document.createElement("span");
@@ -1236,14 +1236,18 @@
       procEl.textContent = `Processo: ${item.numeroProcesso || "Não informado"}`;
       main.appendChild(procEl);
 
-      card.appendChild(main);
+      const bodyRow = document.createElement("div");
+      bodyRow.className = "mandado-card-body-row";
+      bodyRow.appendChild(main);
 
       if (reg && (reg.resultado === "positiva" || reg.resultado === "negativa")) {
         const chip = document.createElement("span");
         chip.className = `status-chip ${reg.resultado}`;
         chip.textContent = reg.resultado === "positiva" ? "Positiva" : "Negativa";
-        card.appendChild(chip);
+        bodyRow.appendChild(chip);
       }
+
+      card.appendChild(bodyRow);
 
       let startX = 0;
       let startY = 0;
