@@ -12,6 +12,7 @@
     diligencias: "ojjud_pwa_diligencias",
     estagios: "ojjud_pwa_estagios",
     ctConfig: "ojjud_pwa_ct_cfg",
+    calConfig: "ojjud_pwa_cal_cfg",
     includeCoords: "ojjud_pwa_include_coords"
   };
 
@@ -52,6 +53,7 @@
     diligencias: (readJson(STORAGE_KEYS.diligencias, {}) || {}).diligencias || {},
     estagios: readJson(STORAGE_KEYS.estagios, {}) || {},
     ctConfig: { ...DEFAULT_CT_CFG, ...(readJson(STORAGE_KEYS.ctConfig, {}) || {}) },
+    calConfig: readJson(STORAGE_KEYS.calConfig, {}) || {},
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
     selectedMandado: null,
     activeTab: "pendentes",
@@ -129,23 +131,171 @@
 
   function cleanAddressForMaps(raw) {
     if (!raw || !String(raw).trim()) return "";
+    let cepFmt = "";
+    const mCep = String(raw).match(/\b(?:CEP\s*:?\s*)?(\d{2})[.\s]?(\d{3})[-.\s]?(\d{3})\b/i);
+    if (mCep) {
+      cepFmt = `${mCep[1]}${mCep[2]}-${mCep[3]}`;
+    }
+
     let txt = String(raw)
-      .replace(/\bTELEFONE\s*:?[^,;\n-]*/gi, "")
-      .replace(/\bE-?mail\s*:?\s*\S+/gi, "")
+      .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, "")
+      .replace(/\b(endere[çc]o\s+eletr[ôo]nico|e-?mail|contato|telefone|tel\.?|celular|fone)\s*[:;\-]?\s*/gi, "")
+      .replace(/\(?\d{2}\)?\s*\d{4,5}[-\s]?\d{4}/g, "")
+      .replace(/\b(n\/?p|na\s+pessoa\s+de|aos\s+cuidados(?:\s+de)?|a\/c|ref\.?)\b[^,;\n-]*/gi, "")
       .replace(/\([^)]*\)/g, "")
       .replace(/\b\d+\s*[º°oªa]?\s*(andar|pavimento|piso)\b/gi, "")
-      .replace(/\b(edif[ií]cio|ed\.?|condom[ií]nio|cond\.?|pal[áa]cio|torre|centro\s+empresarial)\b[^,;\n-]*/gi, "")
+      .replace(/\b(andar|pavimento|piso|subsolo|mezanino)\b\s*[\w\dº°ª\-./]*/gi, "")
+      .replace(/\b(edif[ií]cio|ed\.?|condom[ií]nio|cond\.?|pal[áa]cio|torre|centro\s+empresarial|shopping(?:\s+[^,;\n-]+)?)\b[^,;\n-]*/gi, "")
       .replace(/\b(apartamento|apto\.?|ap\.?|sala|cj\.?|conjunto|bloco|bl\.?|loja|galp[ãa]o|quadra|qd\.?|lote|lt\.?|casa)\b\s*[\w\d\-./]*/gi, "")
       .replace(/\b(s\/n|sn|sem\s+n[úu]mero)\b/gi, "")
-      .replace(/\bCEP\s*:?\s*\d{2}[.\s]?\d{3}[-.\s]?\d{3}\b/gi, "");
+      .replace(/\bCEP\s*:?\s*\d{2}[.\s]?\d{3}[-.\s]?\d{3}\b/gi, "")
+      .replace(/,\s*0\s*(?=,|$|-)/g, "");
 
     txt = txt
+      .replace(/[;]+/g, ",")
       .replace(/[,\s]*-[,\s-]*/g, " - ")
       .replace(/,\s*,+/g, ",")
       .replace(/\s{2,}/g, " ")
       .replace(/^[,\-\s]+|[,\-\s]+$/g, "");
 
+    if (cepFmt && !txt.includes(cepFmt.replace("-", ""))) {
+      txt = txt ? `${txt}, CEP ${cepFmt}` : `CEP ${cepFmt}`;
+    }
+
     return txt || String(raw).trim();
+  }
+
+  function calcularPascoa(ano) {
+    const a = ano % 19;
+    const b = Math.floor(ano / 100);
+    const c = ano % 100;
+    const d = Math.floor(b / 4);
+    const e = b % 4;
+    const f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4);
+    const k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const mes = Math.floor((h + l - 7 * m + 114) / 31);
+    const dia = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(ano, mes - 1, dia);
+  }
+
+  function toYmd(dt) {
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  }
+
+  function buildFeriadosAno(ano, calCfg) {
+    const set = new Set([
+      `${ano}-01-01`, `${ano}-04-21`, `${ano}-05-01`, `${ano}-09-07`,
+      `${ano}-10-12`, `${ano}-11-02`, `${ano}-11-15`, `${ano}-11-20`, `${ano}-12-25`
+    ]);
+    const pascoa = calcularPascoa(ano);
+    const addDias = (base, d) => {
+      const x = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d);
+      return toYmd(x);
+    };
+    set.add(addDias(pascoa, -48)); // Carnaval
+    set.add(addDias(pascoa, -47)); // Carnaval
+    set.add(addDias(pascoa, -2));  // Sexta-feira Santa
+    set.add(addDias(pascoa, 60));  // Corpus Christi
+    if (calCfg?.incluirJusticaTrabalho !== false) {
+      set.add(`${ano}-08-11`);
+      set.add(`${ano}-10-28`);
+      set.add(`${ano}-12-08`);
+    }
+    const listaPers = Array.isArray(calCfg?.feriadosPersonalizados) ? calCfg.feriadosPersonalizados : [];
+    for (const f of listaPers) {
+      const ds = String(f?.data || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) {
+        if (f.recorrente) set.add(`${ano}-${ds.slice(5)}`);
+        else set.add(ds);
+      }
+    }
+    return set;
+  }
+
+  function isDiaUtilApp(dt, calCfg, cacheFeriados) {
+    const dow = dt.getDay();
+    if (dow === 0 || dow === 6) return false;
+    const m = dt.getMonth() + 1;
+    const d = dt.getDate();
+    if (calCfg?.recessoForenseAtivo !== false && ((m === 12 && d >= 20) || (m === 1 && d <= 20))) {
+      return false;
+    }
+    const ano = dt.getFullYear();
+    if (!cacheFeriados.has(ano)) cacheFeriados.set(ano, buildFeriadosAno(ano, calCfg));
+    return !cacheFeriados.get(ano).has(toYmd(dt));
+  }
+
+  function calcularQuinquidioApp(rawAud, calCfg) {
+    const s = String(rawAud || "").trim();
+    if (!s) return null;
+    let dataAud = null;
+    const mBr = s.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    const mIso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (mBr) {
+      dataAud = new Date(Number(mBr[3]), Number(mBr[2]) - 1, Number(mBr[1]));
+    } else if (mIso) {
+      dataAud = new Date(Number(mIso[1]), Number(mIso[2]) - 1, Number(mIso[3]));
+    }
+    if (!dataAud || isNaN(dataAud.getTime())) return null;
+
+    const now = new Date();
+    const hoje = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const cacheFer = new Map();
+
+    // 5 dias úteis anteriores à audiência
+    const qtdDias = Number(calCfg?.diasQuinquidio) > 0 ? Number(calCfg.diasQuinquidio) : 5;
+    const diasQ = [];
+    let cur = new Date(dataAud.getFullYear(), dataAud.getMonth(), dataAud.getDate() - 1);
+    let guard = 0;
+    while (diasQ.length < qtdDias && guard < 120) {
+      if (isDiaUtilApp(cur, calCfg, cacheFer)) {
+        diasQ.push(new Date(cur.getFullYear(), cur.getMonth(), cur.getDate()));
+      }
+      cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() - 1);
+      guard++;
+    }
+    const quintoDia = diasQ[diasQ.length - 1] || dataAud;
+    const diaLimite = new Date(quintoDia.getFullYear(), quintoDia.getMonth(), quintoDia.getDate() - 1);
+    while (!isDiaUtilApp(diaLimite, calCfg, cacheFer) && guard < 180) {
+      diaLimite.setDate(diaLimite.getDate() - 1);
+      guard++;
+    }
+
+    const ddMm = `${String(dataAud.getDate()).padStart(2, "0")}/${String(dataAud.getMonth() + 1).padStart(2, "0")}`;
+    const hojeTime = hoje.getTime();
+    const audTime = dataAud.getTime();
+    const limTime = diaLimite.getTime();
+
+    if (hojeTime > audTime) {
+      return { status: "encerrada", label: `📅 ${ddMm} • Encerrada` };
+    }
+    if (hojeTime === audTime) {
+      return { status: "audiencia_hoje", label: `🚨 Aud. hoje (${ddMm})` };
+    }
+    if (hojeTime > limTime) {
+      return { status: "no_quinquidio", label: `⚠️ ${ddMm} • Quinquídio` };
+    }
+    if (hojeTime === limTime) {
+      return { status: "hoje_limite", label: `⏰ ${ddMm} • Limite hoje` };
+    }
+
+    let diasUteisRest = 0;
+    let dCount = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1);
+    let g2 = 0;
+    while (dCount.getTime() <= limTime && g2 < 400) {
+      if (isDiaUtilApp(dCount, calCfg, cacheFer)) diasUteisRest++;
+      dCount.setDate(dCount.getDate() + 1);
+      g2++;
+    }
+    return {
+      status: diasUteisRest <= 5 ? "atencao" : "ok",
+      label: `📅 ${ddMm} • ${diasUteisRest}d`
+    };
   }
 
   function formatCoordinatesDms(lat, lng) {
@@ -675,6 +825,10 @@
         state.ctConfig = { ...DEFAULT_CT_CFG, ...payload.controleTrabalhoConfig };
         writeJson(STORAGE_KEYS.ctConfig, state.ctConfig);
       }
+      if (payload?.calendarioForenseConfig && typeof payload.calendarioForenseConfig === "object") {
+        state.calConfig = payload.calendarioForenseConfig;
+        writeJson(STORAGE_KEYS.calConfig, state.calConfig);
+      }
       state.mandados = lista;
       writeJson(STORAGE_KEYS.mandados, payload);
       if (statusEl) statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
@@ -870,6 +1024,15 @@
         pill.style.backgroundColor = item.badgeCor || "#1e40af";
         pill.style.color = item.badgeCorTexto || "#ffffff";
         topRow.appendChild(pill);
+      }
+      if (item.dataAudiencia) {
+        const qInfo = calcularQuinquidioApp(item.dataAudiencia, state.calConfig);
+        if (qInfo) {
+          const audPill = document.createElement("span");
+          audPill.className = `aud-pill status-${qInfo.status}`;
+          audPill.textContent = qInfo.label;
+          topRow.appendChild(audPill);
+        }
       }
       if (topRow.childNodes.length > 0) {
         main.appendChild(topRow);
@@ -1570,7 +1733,12 @@
 
     setInterval(syncLiveDetailClock, 1000);
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) syncLiveDetailClock();
+      if (!document.hidden) {
+        syncLiveDetailClock();
+        if (state.session && state.syncE2eeKey && !state.selectedMandado) {
+          renderMandadosView();
+        }
+      }
     });
 
     // Modal Maps
