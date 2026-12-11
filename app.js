@@ -274,22 +274,23 @@
     const limTime = diaLimite.getTime();
 
     if (hojeTime > audTime) {
-      return { status: "encerrada", label: `⚖️ ${ddMmAa} • Realizada` };
+      return { status: "encerrada", label: `⚖️ ${ddMmAa} • Realizada`, sortDays: 100000 };
     }
     if (hojeTime === audTime) {
-      return { status: "audiencia_hoje", label: `🚨 ⚖️ Hoje (${ddMmAa})` };
+      return { status: "audiencia_hoje", label: `🚨 ⚖️ Hoje (${ddMmAa})`, sortDays: -2 };
     }
     if (hojeTime > limTime) {
-      return { status: "no_quinquidio", label: `⚠️ ⚖️ ${ddMmAa} • Quinquídio` };
+      return { status: "no_quinquidio", label: `⚠️ ⚖️ ${ddMmAa} • Quinquídio`, sortDays: -1 };
     }
     if (hojeTime === limTime) {
-      return { status: "hoje_limite", label: `⏰ ⚖️ ${ddMmAa} • Limite hoje` };
+      return { status: "hoje_limite", label: `⏰ ⚖️ ${ddMmAa} • Limite hoje`, sortDays: 0 };
     }
 
     const diasCorridos = Math.round((limTime - hojeTime) / 86400000);
     return {
       status: diasCorridos <= 5 ? "atencao" : "ok",
-      label: `⚖️ ${ddMmAa} • ${diasCorridos}d`
+      label: `⚖️ ${ddMmAa} • ${diasCorridos}d`,
+      sortDays: diasCorridos
     };
   }
 
@@ -1009,8 +1010,16 @@
       sortSelectEl.value = state.sortBy;
     }
 
-    const parseDataCumprimentoMs = (item) => {
-      const raw = String(item?.prazo || item?.dataAudiencia || "").trim();
+    const getDiasParaCumprirScore = (item) => {
+      if (item?.dataAudiencia) {
+        const qInfo = calcularQuinquidioApp(item.dataAudiencia, state.calConfig);
+        if (qInfo && typeof qInfo.sortDays === "number") return qInfo.sortDays;
+      }
+      return 1000000;
+    };
+
+    const parsePrazoMs = (item) => {
+      const raw = String(item?.prazo || "").trim();
       if (!raw) return Number.MAX_SAFE_INTEGER;
       const mBr = raw.match(/(\d{2})\/(\d{2})\/(\d{4})/);
       if (mBr) return new Date(Number(mBr[3]), Number(mBr[2]) - 1, Number(mBr[1])).getTime();
@@ -1021,9 +1030,12 @@
 
     filtrados.sort((a, b) => {
       if (state.sortBy === "prazo") {
-        const da = parseDataCumprimentoMs(a);
-        const db = parseDataCumprimentoMs(b);
-        if (da !== db) return da - db;
+        const sa = getDiasParaCumprirScore(a);
+        const sb = getDiasParaCumprirScore(b);
+        if (sa !== sb) return sa - sb;
+        const pa = parsePrazoMs(a);
+        const pb = parsePrazoMs(b);
+        if (pa !== pb) return pa - pb;
       } else if (state.sortBy === "endereco") {
         const ea = String(a.endereco || "\uffff").localeCompare(String(b.endereco || "\uffff"), "pt-BR");
         if (ea !== 0) return ea;
