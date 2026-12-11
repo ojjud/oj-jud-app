@@ -59,7 +59,7 @@
     calConfig: readJson(STORAGE_KEYS.calConfig, {}) || {},
     tiposOptions: readJson(STORAGE_KEYS.tiposOptions, []) || [],
     tiposEditados: readJson(STORAGE_KEYS.tiposEditados, {}) || {},
-    sortBy: localStorage.getItem(STORAGE_KEYS.sortBy) || "nome",
+    sortBy: localStorage.getItem(STORAGE_KEYS.sortBy) || "prazo",
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
     selectedMandado: null,
     activeTab: "pendentes",
@@ -267,10 +267,6 @@
     }
     const quintoDia = diasQ[diasQ.length - 1] || dataAud;
     const diaLimite = new Date(quintoDia.getFullYear(), quintoDia.getMonth(), quintoDia.getDate() - 1);
-    while (!isDiaUtilApp(diaLimite, calCfg, cacheFer) && guard < 180) {
-      diaLimite.setDate(diaLimite.getDate() - 1);
-      guard++;
-    }
 
     const ddMmAa = `${String(dataAud.getDate()).padStart(2, "0")}/${String(dataAud.getMonth() + 1).padStart(2, "0")}/${String(dataAud.getFullYear()).slice(-2)}`;
     const hojeTime = hoje.getTime();
@@ -278,29 +274,22 @@
     const limTime = diaLimite.getTime();
 
     if (hojeTime > audTime) {
-      return { status: "encerrada", label: `AUD ${ddMmAa} • Encerrada` };
+      return { status: "encerrada", label: `⚖️ ${ddMmAa} • Realizada` };
     }
     if (hojeTime === audTime) {
-      return { status: "audiencia_hoje", label: `🚨 Aud. hoje (${ddMmAa})` };
+      return { status: "audiencia_hoje", label: `🚨 ⚖️ Hoje (${ddMmAa})` };
     }
     if (hojeTime > limTime) {
-      return { status: "no_quinquidio", label: `⚠️ AUD ${ddMmAa} • Quinquídio` };
+      return { status: "no_quinquidio", label: `⚠️ ⚖️ ${ddMmAa} • Quinquídio` };
     }
     if (hojeTime === limTime) {
-      return { status: "hoje_limite", label: `⏰ AUD ${ddMmAa} • Limite hoje` };
+      return { status: "hoje_limite", label: `⏰ ⚖️ ${ddMmAa} • Limite hoje` };
     }
 
-    let diasUteisRest = 0;
-    let dCount = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1);
-    let g2 = 0;
-    while (dCount.getTime() <= limTime && g2 < 400) {
-      if (isDiaUtilApp(dCount, calCfg, cacheFer)) diasUteisRest++;
-      dCount.setDate(dCount.getDate() + 1);
-      g2++;
-    }
+    const diasCorridos = Math.round((limTime - hojeTime) / 86400000);
     return {
-      status: diasUteisRest <= 5 ? "atencao" : "ok",
-      label: `AUD ${ddMmAa} • ${diasUteisRest}d`
+      status: diasCorridos <= 5 ? "atencao" : "ok",
+      label: `⚖️ ${ddMmAa} • ${diasCorridos}d`
     };
   }
 
