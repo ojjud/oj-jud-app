@@ -1157,17 +1157,17 @@
       if (item.prazo) {
         const rawPrazo = String(item.prazo || "").trim();
         let prazoFmt = rawPrazo;
-        const mBr = rawPrazo.match(/(\d{2}\/\d{2}\/\d{4})/);
+        const mBr = rawPrazo.match(/(\d{2})\/(\d{2})\/(\d{4})/);
         const mIso = rawPrazo.match(/(\d{4})-(\d{2})-(\d{2})/);
         if (mBr) {
-          prazoFmt = mBr[1];
+          prazoFmt = `${mBr[1]}/${mBr[2]}/${mBr[3].slice(-2)}`;
         } else if (mIso) {
-          prazoFmt = `${mIso[3]}/${mIso[2]}/${mIso[1]}`;
+          prazoFmt = `${mIso[3]}/${mIso[2]}/${mIso[1].slice(-2)}`;
         }
         if (prazoFmt) {
           const prazoPill = document.createElement("span");
           prazoPill.className = "prazo-pill";
-          prazoPill.textContent = `⏳ ${prazoFmt}`;
+          prazoPill.textContent = prazoFmt;
           prazoPill.title = `Prazo limite: ${prazoFmt}`;
           topRow.appendChild(prazoPill);
         }
