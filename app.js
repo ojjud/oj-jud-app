@@ -1036,6 +1036,10 @@
         const pa = parsePrazoMs(a);
         const pb = parsePrazoMs(b);
         if (pa !== pb) return pa - pb;
+      } else if (state.sortBy === "prazo_data") {
+        const pa = parsePrazoMs(a);
+        const pb = parsePrazoMs(b);
+        if (pa !== pb) return pa - pb;
       } else if (state.sortBy === "endereco") {
         const ea = String(a.endereco || "\uffff").localeCompare(String(b.endereco || "\uffff"), "pt-BR");
         if (ea !== 0) return ea;
@@ -1148,6 +1152,24 @@
           audPill.className = `aud-pill status-${qInfo.status}`;
           audPill.textContent = qInfo.label;
           topRow.appendChild(audPill);
+        }
+      }
+      if (item.prazo) {
+        const rawPrazo = String(item.prazo || "").trim();
+        let prazoFmt = rawPrazo;
+        const mBr = rawPrazo.match(/(\d{2}\/\d{2}\/\d{4})/);
+        const mIso = rawPrazo.match(/(\d{4})-(\d{2})-(\d{2})/);
+        if (mBr) {
+          prazoFmt = mBr[1];
+        } else if (mIso) {
+          prazoFmt = `${mIso[3]}/${mIso[2]}/${mIso[1]}`;
+        }
+        if (prazoFmt) {
+          const prazoPill = document.createElement("span");
+          prazoPill.className = "prazo-pill";
+          prazoPill.textContent = `⏳ ${prazoFmt}`;
+          prazoPill.title = `Prazo limite: ${prazoFmt}`;
+          topRow.appendChild(prazoPill);
         }
       }
       if (topRow.childNodes.length > 0) {
