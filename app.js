@@ -124,6 +124,27 @@
     return null;
   }
 
+  function renderizarDocumentoComFantasia(el, item) {
+    if (!el) return false;
+    const docFmt = formatarDocumentoComRotulo(item?.documento);
+    el.innerHTML = "";
+    if (!docFmt) return false;
+
+    const spanDoc = document.createElement("span");
+    spanDoc.textContent = docFmt;
+    el.appendChild(spanDoc);
+
+    const fantasia = String(item?.nomeFantasia || "").trim();
+    const destUpper = String(item?.destinatario || "").toUpperCase();
+    if (fantasia && !destUpper.includes(fantasia.toUpperCase())) {
+      const spanFant = document.createElement("span");
+      spanFant.className = "mandado-fantasia-pill";
+      spanFant.textContent = `Fantasia: ${fantasia}`;
+      el.appendChild(spanFant);
+    }
+    return true;
+  }
+
   function formatarDocumentoComRotulo(raw) {
     const digits = String(raw || "").replace(/\D/g, "");
     if (!digits) return "";
@@ -1211,11 +1232,9 @@
       nome.textContent = item.destinatario || "Destinatário não informado";
       main.appendChild(nome);
 
-      const docFmt = formatarDocumentoComRotulo(item.documento);
-      if (docFmt) {
-        const docEl = document.createElement("div");
-        docEl.className = "mandado-doc";
-        docEl.textContent = docFmt;
+      const docEl = document.createElement("div");
+      docEl.className = "mandado-doc";
+      if (renderizarDocumentoComFantasia(docEl, item)) {
         main.appendChild(docEl);
       }
 
@@ -1367,9 +1386,8 @@
 
     document.getElementById("txtDetailDestinatario").textContent = item.destinatario || "Não informado";
     const docEl = document.getElementById("txtDetailDocumento");
-    const docFmt = formatarDocumentoComRotulo(item.documento);
-    docEl.textContent = docFmt;
-    docEl.classList.toggle("hidden", !docFmt);
+    const temDoc = renderizarDocumentoComFantasia(docEl, item);
+    docEl.classList.toggle("hidden", !temDoc);
 
     const endAtual = document.getElementById("inputDetailEndereco").value.trim();
     syncLiveDetailClock();
