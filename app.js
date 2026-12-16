@@ -1250,10 +1250,28 @@
         main.appendChild(addrBtn);
       }
 
+      const procRow = document.createElement("div");
+      procRow.className = "mandado-proc-row";
+
+      const notaTexto = String(item.nota || "").trim();
+      if (notaTexto) {
+        const notaBtn = document.createElement("button");
+        notaBtn.type = "button";
+        notaBtn.className = "mandado-nota-btn";
+        notaBtn.title = "Ver nota do mandado";
+        notaBtn.innerHTML = "<span>📝</span><span>Nota</span>";
+        notaBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openNotaDialog(item);
+        });
+        procRow.appendChild(notaBtn);
+      }
+
       const procEl = document.createElement("div");
       procEl.className = "mandado-proc";
       procEl.textContent = `Processo: ${item.numeroProcesso || "Não informado"}`;
-      main.appendChild(procEl);
+      procRow.appendChild(procEl);
+      main.appendChild(procRow);
 
       const bodyRow = document.createElement("div");
       bodyRow.className = "mandado-card-body-row";
@@ -1673,6 +1691,20 @@
 
   let _editingBadgeItem = null;
 
+  function openNotaDialog(item) {
+    const subEl = document.getElementById("txtNotaMandadoSub");
+    const contentEl = document.getElementById("txtNotaMandadoConteudo");
+    const modal = document.getElementById("modalNota");
+    if (!modal || !contentEl) return;
+    const dest = String(item?.destinatario || "").trim();
+    const proc = String(item?.numeroProcesso || "").trim();
+    if (subEl) {
+      subEl.textContent = [dest, proc ? `Processo: ${proc}` : ""].filter(Boolean).join(" • ");
+    }
+    contentEl.textContent = String(item?.nota || "").trim();
+    modal.classList.remove("hidden");
+  }
+
   function abrirModalEditarBadge(item) {
     _editingBadgeItem = item;
     const modal = document.getElementById("modalEditBadge");
@@ -1793,6 +1825,14 @@
     });
     document.getElementById("btnCancelEditBadge").addEventListener("click", () => {
       document.getElementById("modalEditBadge").classList.add("hidden");
+    });
+    document.getElementById("btnCloseNota").addEventListener("click", () => {
+      document.getElementById("modalNota").classList.add("hidden");
+    });
+    document.getElementById("modalNota").addEventListener("click", (ev) => {
+      if (ev.target.id === "modalNota") {
+        document.getElementById("modalNota").classList.add("hidden");
+      }
     });
     document.getElementById("btnSaveCustomBadge").addEventListener("click", () => {
       const lbl = String(document.getElementById("inputCustomBadgeLabel").value || "").trim().toUpperCase();
