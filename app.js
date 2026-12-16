@@ -2022,11 +2022,17 @@
     document.getElementById("inputDetailTime").addEventListener("change", marcarDataHoraManual);
 
     setInterval(syncLiveDetailClock, 1000);
+    let _lastVisibilitySyncAt = 0;
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
         syncLiveDetailClock();
         if (state.session && state.syncE2eeKey && !state.selectedMandado) {
           renderMandadosView();
+          const agora = Date.now();
+          if (!state.isSyncing && agora - _lastVisibilitySyncAt > 4000) {
+            _lastVisibilitySyncAt = agora;
+            syncWithSupabaseVault();
+          }
         }
       }
     });
