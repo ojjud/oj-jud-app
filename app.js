@@ -130,9 +130,22 @@
     el.innerHTML = "";
     if (!docFmt) return false;
 
-    const spanDoc = document.createElement("span");
-    spanDoc.textContent = docFmt;
-    el.appendChild(spanDoc);
+    if (docFmt.startsWith("CNPJ:")) {
+      const btnDoc = document.createElement("button");
+      btnDoc.type = "button";
+      btnDoc.className = "mandado-cnpj-btn";
+      btnDoc.title = "Consultar dados da empresa";
+      btnDoc.textContent = docFmt;
+      btnDoc.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        abrirModalConsultaCnpj(item?.documento, item?.destinatario);
+      });
+      el.appendChild(btnDoc);
+    } else {
+      const spanDoc = document.createElement("span");
+      spanDoc.textContent = docFmt;
+      el.appendChild(spanDoc);
+    }
 
     const fantasia = String(item?.nomeFantasia || "").trim();
     const destUpper = String(item?.destinatario || "").toUpperCase();
@@ -1710,6 +1723,106 @@
 
   let _editingBadgeItem = null;
 
+  const _cnpjCacheApp = new Map();
+
+  async function consultarCnpjPublicoApp(cnpjLimpo) {
+    if (_cnpjCacheApp.has(cnpjLimpo)) {
+      return _cnpjCacheApp.get(cnpjLimpo);
+    }
+    const providers = [
+      { nome: "BrasilAPI", url: `https://brasilapi.com.br/api/cnpj/v1/${cnpjLimpo}` },
+      { nome: "MinhaReceita", url: `https://minhareceita.org/${cnpjLimpo}` }
+    ];
+    for (const prov of providers) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 6000);
+        const resp = await fetch(prov.url, { method: "GET", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!resp.ok) continue;
+        const dados = await resp.json();
+        if (dados && (dados.razao_social || dados.nome_fantasia || dados.cnpj)) {
+          const res = { ok: true, fonte: prov.nome, dados };
+          _cnpjCacheApp.set(cnpjLimpo, res);
+          return res;
+        }
+      } catch (_) { }
+    }
+    return { ok: false };
+  }
+
+  async function abrirModalConsultaCnpj(docRaw, nomeRef) {
+    const digits = String(docRaw || "").replace(/\D/g, "");
+    const cnpjLimpo = digits ? digits.padStart(14, "0").slice(-14) : "";
+    const modal = document.getElementById("modalCnpj");
+    const subEl = document.getElementById("txtCnpjModalSub");
+    const bodyEl = document.getElementById("txtCnpjModalBody");
+    if (!modal || !bodyEl || cnpjLimpo.length !== 14) return;
+
+    const cnpjFmt = `${cnpjLimpo.slice(0, 2)}.${cnpjLimpo.slice(2, 5)}.${cnpjLimpo.slice(5, 8)}/${cnpjLimpo.slice(8, 12)}-${cnpjLimpo.slice(12, 14)}`;
+    if (subEl) {
+      subEl.textContent = [nomeRef ? String(nomeRef).trim() : "", `CNPJ: ${cnpjFmt}`].filter(Boolean).join(" • ");
+    }
+    bodyEl.innerHTML = `<div class="hint-small" style="padding:8px 0;">Consultando Receita Federal (BrasilAPI / MinhaReceita)...</div>`;
+    modal.classList.remove("hidden");
+
+    const res = await consultarCnpjPublicoApp(cnpjLimpo);
+    if (!res.ok || !res.dados) {
+      bodyEl.innerHTML = `<div class="msg-error" style="margin:0;">Não foi possível consultar este CNPJ no momento. Verifique sua conexão e tente novamente.</div>`;
+      return;
+    }
+
+    const d = res.dados;
+    const fmtFone = (f) => {
+      const s = String(f || "").replace(/\D/g, "");
+      if (s.length === 10) return `(${s.slice(0, 2)}) ${s.slice(2, 6)}-${s.slice(6)}`;
+      if (s.length === 11) return `(${s.slice(0, 2)}) ${s.slice(2, 7)}-${s.slice(7)}`;
+      return String(f || "").trim();
+    };
+    const enderecoRfb = [
+      [d.descricao_tipo_de_logradouro, d.logradouro].filter(Boolean).join(" "),
+      d.numero ? `nº ${d.numero}` : "",
+      d.complemento,
+      d.bairro,
+      [d.municipio, d.uf].filter(Boolean).join("/"),
+      d.cep ? `CEP ${String(d.cep).replace(/\D/g, "")}` : ""
+    ].filter(Boolean).join(", ");
+    const telefones = [fmtFone(d.ddd_telefone_1), fmtFone(d.ddd_telefone_2)].filter(Boolean).join(" / ");
+    const qsaArr = Array.isArray(d.qsa) ? d.qsa.slice(0, 6) : [];
+    const sociosTxt = qsaArr
+      .map(s => [s.nome_socio || s.nome, s.qualificacao_socio || s.qualificacao].filter(Boolean).join(" — "))
+      .filter(Boolean)
+      .join("\n");
+
+    const campos = [
+      { label: "Razão Social", val: d.razao_social },
+      { label: "Nome Fantasia", val: d.nome_fantasia },
+      { label: "Situação Cadastral", val: [d.descricao_situacao_cadastral, d.data_situacao_cadastral].filter(Boolean).join(" • ") },
+      { label: "Atividade Principal", val: d.cnae_fiscal_descricao },
+      { label: "Endereço na RFB", val: enderecoRfb },
+      { label: "Telefone(s)", val: telefones },
+      { label: "E-mail", val: d.email },
+      { label: "Quadro Societário", val: sociosTxt },
+      { label: "Fonte", val: res.fonte }
+    ].filter(c => c.val && String(c.val).trim());
+
+    bodyEl.innerHTML = "";
+    campos.forEach((c) => {
+      const row = document.createElement("div");
+      row.className = "cnpj-info-row";
+      const lbl = document.createElement("div");
+      lbl.className = "cnpj-info-label";
+      lbl.textContent = c.label;
+      const val = document.createElement("div");
+      val.className = "cnpj-info-val";
+      val.style.whiteSpace = "pre-wrap";
+      val.textContent = String(c.val).trim();
+      row.appendChild(lbl);
+      row.appendChild(val);
+      bodyEl.appendChild(row);
+    });
+  }
+
   function openNotaDialog(item) {
     const subEl = document.getElementById("txtNotaMandadoSub");
     const contentEl = document.getElementById("txtNotaMandadoConteudo");
@@ -1882,6 +1995,14 @@
     document.getElementById("modalNota").addEventListener("click", (ev) => {
       if (ev.target.id === "modalNota") {
         document.getElementById("modalNota").classList.add("hidden");
+      }
+    });
+    document.getElementById("btnCloseCnpj").addEventListener("click", () => {
+      document.getElementById("modalCnpj").classList.add("hidden");
+    });
+    document.getElementById("modalCnpj").addEventListener("click", (ev) => {
+      if (ev.target.id === "modalCnpj") {
+        document.getElementById("modalCnpj").classList.add("hidden");
       }
     });
     document.getElementById("btnSaveCustomBadge").addEventListener("click", () => {

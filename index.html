@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -264,7 +264,19 @@
     </div>
   </div>
 
+  <!-- MODAL DADOS CNPJ -->
+  <div id="modalCnpj" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-left">
+      <h2 class="modal-title" style="text-align:left;margin-bottom:4px;">Dados da Empresa</h2>
+      <p id="txtCnpjModalSub" class="hint-small" style="margin-bottom:10px;"></p>
+      <div id="txtCnpjModalBody" class="cnpj-info-box"></div>
+      <div class="row-end" style="margin-top:12px;">
+        <button type="button" id="btnCloseCnpj" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=27"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>
