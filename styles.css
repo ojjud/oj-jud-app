@@ -456,9 +456,7 @@ body {
   font-family: inherit;
   font-size: inherit;
   color: #1d4ed8;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 2px;
+  text-decoration: none;
   cursor: pointer;
   font-weight: 500;
 }
