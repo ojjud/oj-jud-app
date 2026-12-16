@@ -553,6 +553,7 @@
     const url = `${SUPABASE_URL}/rest/v1/app_sync_vault?user_id=eq.${encodeURIComponent(sess.userId)}&channel=eq.${encodeURIComponent(channel)}&select=payload_enc,iv,salt,kdf_iter,versao,updated_at,expires_at&limit=1`;
     const resp = await fetch(url, {
       method: "GET",
+      cache: "no-store",
       headers: {
         apikey: SUPABASE_ANON_KEY,
         Authorization: `Bearer ${sess.accessToken}`
@@ -846,8 +847,14 @@
     document.getElementById("syncKeyError").classList.add("hidden");
   }
 
-  async function syncWithSupabaseVault() {
-    if (!state.session || !state.syncE2eeKey || state.isSyncing) return;
+  let _pendingManualSync = false;
+
+  async function syncWithSupabaseVault(isManual = false) {
+    if (!state.session || !state.syncE2eeKey) return;
+    if (state.isSyncing) {
+      if (isManual) _pendingManualSync = true;
+      return;
+    }
 
     state.isSyncing = true;
     const progressEl = document.getElementById("syncProgress");
@@ -922,8 +929,12 @@
       }
       state.mandados = lista;
       writeJson(STORAGE_KEYS.mandados, payload);
-      if (statusEl) statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
+      if (statusEl) {
+        const horaSync = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s) • ${horaSync}`;
+      }
       renderMandadosView();
+      if (isManual) showToast("Lista atualizada!");
     } catch (e) {
       if (errEl) {
         errEl.textContent = e.message || "Erro ao sincronizar os dados.";
@@ -935,6 +946,10 @@
     } finally {
       state.isSyncing = false;
       if (progressEl) progressEl.classList.add("hidden");
+      if (_pendingManualSync) {
+        _pendingManualSync = false;
+        syncWithSupabaseVault(true);
+      }
     }
   }
 
@@ -1852,7 +1867,7 @@
       }
     });
 
-    document.getElementById("btnSyncMandados").addEventListener("click", syncWithSupabaseVault);
+    document.getElementById("btnSyncMandados").addEventListener("click", () => syncWithSupabaseVault(true));
     document.getElementById("selectSortMandados").addEventListener("change", (e) => {
       state.sortBy = e.target.value || "nome";
       localStorage.setItem(STORAGE_KEYS.sortBy, state.sortBy);
