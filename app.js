@@ -1253,13 +1253,21 @@
       const procRow = document.createElement("div");
       procRow.className = "mandado-proc-row";
 
+      const procEl = document.createElement("div");
+      procEl.className = "mandado-proc";
+      procEl.textContent = `Processo: ${item.numeroProcesso || "Não informado"}`;
+      procRow.appendChild(procEl);
+
+      const listaNotas = Array.isArray(item.notas) ? item.notas.filter(n => n && String(n.texto || "").trim()) : [];
       const notaTexto = String(item.nota || "").trim();
-      if (notaTexto) {
+      if (listaNotas.length > 0 || notaTexto) {
         const notaBtn = document.createElement("button");
         notaBtn.type = "button";
         notaBtn.className = "mandado-nota-btn";
-        notaBtn.title = "Ver nota do mandado";
-        notaBtn.innerHTML = "<span>📝</span><span>Nota</span>";
+        notaBtn.title = "Ver notas do mandado";
+        const qtdNotas = listaNotas.length;
+        const rotuloNota = qtdNotas > 1 ? `Notas (${qtdNotas})` : "Nota";
+        notaBtn.innerHTML = `<span>📝</span><span>${rotuloNota}</span>`;
         notaBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           openNotaDialog(item);
@@ -1267,10 +1275,6 @@
         procRow.appendChild(notaBtn);
       }
 
-      const procEl = document.createElement("div");
-      procEl.className = "mandado-proc";
-      procEl.textContent = `Processo: ${item.numeroProcesso || "Não informado"}`;
-      procRow.appendChild(procEl);
       main.appendChild(procRow);
 
       const bodyRow = document.createElement("div");
@@ -1701,8 +1705,39 @@
     if (subEl) {
       subEl.textContent = [dest, proc ? `Processo: ${proc}` : ""].filter(Boolean).join(" • ");
     }
-    contentEl.textContent = String(item?.nota || "").trim();
+    const listaNotas = Array.isArray(item?.notas)
+      ? item.notas.filter(n => n && String(n.texto || "").trim())
+      : [];
+    if (listaNotas.length > 0) {
+      contentEl.innerHTML = "";
+      listaNotas.forEach((n) => {
+        const cardNota = document.createElement("div");
+        cardNota.className = "mandado-nota-item";
+        const dtStr = formatarDataHoraNota(n.dataAnotacao);
+        if (dtStr) {
+          const metaEl = document.createElement("div");
+          metaEl.className = "mandado-nota-item-meta";
+          metaEl.textContent = dtStr;
+          cardNota.appendChild(metaEl);
+        }
+        const txtEl = document.createElement("div");
+        txtEl.className = "mandado-nota-item-texto";
+        txtEl.textContent = String(n.texto || "").trim();
+        cardNota.appendChild(txtEl);
+        contentEl.appendChild(cardNota);
+      });
+    } else {
+      contentEl.textContent = String(item?.nota || "").trim();
+    }
     modal.classList.remove("hidden");
+  }
+
+  function formatarDataHoraNota(isoStr) {
+    const s = String(isoStr || "").trim();
+    if (!s) return "";
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (m) return `${m[3]}/${m[2]}/${m[1]} às ${m[4]}:${m[5]}`;
+    return s;
   }
 
   function abrirModalEditarBadge(item) {

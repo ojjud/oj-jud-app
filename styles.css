@@ -365,6 +365,7 @@ body {
 .mandado-proc-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -373,6 +374,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  margin-left: auto;
   border: 1px solid #cbd5e1;
   background: #f8fafc;
   color: #334155;
@@ -389,11 +391,37 @@ body {
 }
 
 .mandado-nota-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 55vh;
+  overflow-y: auto;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 12px;
+  padding: 10px;
   font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mandado-nota-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.mandado-nota-item-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.mandado-nota-item-texto {
+  font-size: 13.5px;
   line-height: 1.45;
   color: var(--text);
   white-space: pre-wrap;
