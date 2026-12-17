@@ -1529,6 +1529,14 @@
     renderApp();
   }
 
+  function autoAjustarAlturaEnderecoDetail() {
+    const el = document.getElementById("inputDetailEndereco");
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.overflowY = "hidden";
+    el.style.height = `${Math.max(el.scrollHeight, 44)}px`;
+  }
+
   function renderDetailView() {
     const item = state.selectedMandado;
     if (!item) return;
@@ -1555,6 +1563,8 @@
       : "Processo: Não informado";
 
     const endAtual = document.getElementById("inputDetailEndereco").value.trim();
+    autoAjustarAlturaEnderecoDetail();
+    requestAnimationFrame(autoAjustarAlturaEnderecoDetail);
     syncLiveDetailClock();
     const endOrig = String(item.endereco || "").trim();
     document.getElementById("btnRestoreEndereco").classList.toggle("hidden", !endOrig || endAtual === endOrig);
@@ -3056,6 +3066,7 @@
     });
 
     document.getElementById("inputDetailEndereco").addEventListener("input", () => {
+      autoAjustarAlturaEnderecoDetail();
       const endOrig = String(state.selectedMandado?.endereco || "").trim();
       const endAtual = document.getElementById("inputDetailEndereco").value.trim();
       document.getElementById("btnRestoreEndereco").classList.toggle("hidden", !endOrig || endAtual === endOrig);

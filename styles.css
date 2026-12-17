@@ -188,6 +188,12 @@ body {
   min-height: 44px;
 }
 
+#viewDetail #inputDetailEndereco {
+  resize: none;
+  overflow-y: hidden;
+  line-height: 1.35;
+}
+
 .field-label {
   display: flex;
   flex-direction: column;
