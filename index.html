@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=55" />
+  <link rel="stylesheet" href="styles.css?v=56" />
 </head>
 
 <body>
@@ -130,18 +130,12 @@
         </div>
       </header>
       <main class="page-body detail-stack">
-        <div class="detail-header-row">
-          <div style="flex:1; min-width:0;">
-            <div class="meta-label">Processo</div>
-            <div id="txtDetailProcesso" class="meta-value-proc">—</div>
-          </div>
+        <div class="detail-card-head" style="display:flex;flex-direction:column;gap:4px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
           <div id="slotDetailBadge"></div>
-        </div>
-
-        <div>
-          <div class="meta-label">Destinatário</div>
-          <div id="txtDetailDestinatario" class="meta-value-name">—</div>
+          <div id="txtDetailDestinatario" class="meta-value-name" style="margin-top:2px;">—</div>
           <div id="txtDetailDocumento" class="meta-value-doc hidden"></div>
+          <div id="txtDetailTermoParte" class="mandado-termo-parte hidden"></div>
+          <div id="txtDetailProcesso" class="mandado-proc" style="margin-top:2px;">—</div>
         </div>
 
         <label class="field-label">
@@ -384,7 +378,7 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=55"></script>
+  <script src="app.js?v=56"></script>
 </body>
 
 </html>

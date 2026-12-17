@@ -1533,7 +1533,6 @@
     const item = state.selectedMandado;
     if (!item) return;
 
-    document.getElementById("txtDetailProcesso").textContent = item.numeroProcesso || "Não informado";
     const badgeSlot = document.getElementById("slotDetailBadge");
     badgeSlot.innerHTML = item.badgeLabel
       ? `<span class="badge-pill" style="background:${escapeHtml(item.badgeCor || "#1e40af")};color:${escapeHtml(item.badgeCorTexto || "#fff")};">${escapeHtml(item.badgeLabel)}</span>`
@@ -1543,6 +1542,17 @@
     const docEl = document.getElementById("txtDetailDocumento");
     const temDoc = renderizarDocumentoComFantasia(docEl, item);
     docEl.classList.toggle("hidden", !temDoc);
+
+    const termoEl = document.getElementById("txtDetailTermoParte");
+    if (termoEl) {
+      const termoLbl = formatarRotuloTermoPartePwa(item.termoParte);
+      termoEl.textContent = termoLbl;
+      termoEl.classList.toggle("hidden", !termoLbl);
+    }
+
+    document.getElementById("txtDetailProcesso").textContent = item.numeroProcesso
+      ? `Processo: ${item.numeroProcesso}`
+      : "Processo: Não informado";
 
     const endAtual = document.getElementById("inputDetailEndereco").value.trim();
     syncLiveDetailClock();
