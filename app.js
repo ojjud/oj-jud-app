@@ -2252,6 +2252,46 @@
       document.execCommand("insertText", false, novoTxt);
     });
 
+    const aplicarTitleCasePwa = (str) => {
+      const preps = new Set(["de", "da", "do", "das", "dos", "e", "em", "a", "o", "as", "os", "no", "na", "nos", "nas", "ao", "aos", "à", "às", "por", "para", "com"]);
+      let idx = 0;
+      return String(str || "").replace(/[\w\u00C0-\u00FF]+/g, (pal) => {
+        const low = pal.toLowerCase();
+        const out = (idx > 0 && preps.has(low)) ? low : (low.charAt(0).toUpperCase() + low.slice(1));
+        idx++;
+        return out;
+      });
+    };
+
+    const btnTitleCase = document.getElementById("btnCertTitleCase");
+    btnTitleCase?.addEventListener("mousedown", (ev) => ev.preventDefault());
+    btnTitleCase?.addEventListener("click", () => {
+      const editor = document.getElementById("editorCertidaoPwa");
+      if (!editor) return;
+      editor.focus();
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      let range = sel.getRangeAt(0);
+      if (!editor.contains(range.commonAncestorContainer)) return;
+      if (range.collapsed && range.startContainer.nodeType === Node.TEXT_NODE) {
+        const txt = range.startContainer.nodeValue || "";
+        let ini = range.startOffset;
+        let fim = range.startOffset;
+        while (ini > 0 && /[\w\u00C0-\u00FF]/.test(txt[ini - 1])) ini--;
+        while (fim < txt.length && /[\w\u00C0-\u00FF]/.test(txt[fim])) fim++;
+        if (fim > ini) {
+          range = document.createRange();
+          range.setStart(range.startContainer, ini);
+          range.setEnd(range.startContainer, fim);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
+      const selecionado = sel.toString();
+      if (!selecionado) return;
+      document.execCommand("insertText", false, aplicarTitleCasePwa(selecionado));
+    });
+
     document.getElementById("btnCertModeloSistema")?.addEventListener("click", () => {
       if (!_editingCertItem) return;
       const editor = document.getElementById("editorCertidaoPwa");
