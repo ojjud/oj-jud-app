@@ -2165,8 +2165,7 @@
       const dtStr = (p.hora && !oculta) ? `${p.data}, às ${p.hora}` : p.data;
       const resT = String(t?.resultado || resultado || "").toLowerCase();
       const resCap = resT === "positiva" ? "Positiva" : (resT === "negativa" ? "Negativa" : "Diligência");
-      const anotT = String(t?.anotacoes || "").trim();
-      return `<p>${escapeHtml(dtStr)}: ${escapeHtml(resCap)}${anotT ? ` — ${escapeHtml(anotT)}` : ""}</p>`;
+      return `<p>${escapeHtml(dtStr)}: ${escapeHtml(resCap)}</p>`;
     }).join("");
     const blocoRelatorioHtml = linhasRel ? `<p><br></p><p><strong>Relatório de diligências:</strong></p>${linhasRel}` : "";
 
