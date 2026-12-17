@@ -1928,6 +1928,7 @@
   let _editingCertItem = null;
   let _horasOcultasCertPwa = new Set();
   let _ultimoModeloCertPwa = null; // null = sistema, objeto = modelo usuário
+  let _ultimaSelecaoCertPwa = null;
 
   async function salvarPreferenciaCertidaoApp(item, campos = {}) {
     if (!item) return;
@@ -2158,14 +2159,29 @@
       btn.className = "cert-modelo-chip";
       btn.title = mod.nome;
       btn.textContent = mod.nome;
+      btn.addEventListener("mousedown", (ev) => ev.preventDefault());
       btn.addEventListener("click", () => {
         if (!_editingCertItem) return;
-        _ultimoModeloCertPwa = mod;
         const editor = document.getElementById("editorCertidaoPwa");
         const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
-        if (editor) {
-          editor.innerHTML = processarVariaveisModeloPwa(mod.texto, _editingCertItem, reg);
+        if (!editor) return;
+        const html = processarVariaveisModeloPwa(mod.texto, _editingCertItem, reg);
+        const sel = window.getSelection();
+        if (_ultimaSelecaoCertPwa && editor.contains(_ultimaSelecaoCertPwa.commonAncestorContainer)) {
+          try {
+            sel.removeAllRanges();
+            sel.addRange(_ultimaSelecaoCertPwa);
+          } catch (_) { }
         }
+        const cursorNoEditor = sel && sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer);
+        if (cursorNoEditor && editor.innerText.trim().length > 20) {
+          editor.focus();
+          document.execCommand("insertHTML", false, html);
+        } else {
+          _ultimoModeloCertPwa = mod;
+          editor.innerHTML = html;
+        }
+        atualizarVisibilidadeAvisoVariaveisCertPwa();
       });
       grid.appendChild(btn);
     });
@@ -2196,7 +2212,7 @@
       const chip = document.createElement("span");
       chip.className = "cert-data-chip";
       const spData = document.createElement("span");
-      spData.textContent = `📅 ${p.data}`;
+      spData.textContent = `🚶‍➡️ ${p.data}`;
       chip.appendChild(spData);
 
       if (p.hora) {
@@ -2228,10 +2244,19 @@
     });
   }
 
+  function atualizarVisibilidadeAvisoVariaveisCertPwa() {
+    const editor = document.getElementById("editorCertidaoPwa");
+    const hint = document.getElementById("txtCertVarsHint");
+    if (!editor || !hint) return;
+    const temPendente = Boolean(editor.querySelector(".cert-var-pendente"));
+    hint.classList.toggle("hidden", !temPendente);
+  }
+
   function abrirEditorCertidaoPwa(item) {
     _editingCertItem = item;
     _horasOcultasCertPwa = new Set();
     _ultimoModeloCertPwa = null;
+    _ultimaSelecaoCertPwa = null;
     const modal = document.getElementById("modalCertidaoEditor");
     const destEl = document.getElementById("txtCertModalDest");
     const procEl = document.getElementById("txtCertModalProc");
@@ -2260,6 +2285,7 @@
     }
 
     renderizarAtalhosModelosCertidaoPwa("");
+    atualizarVisibilidadeAvisoVariaveisCertPwa();
     modal.classList.remove("hidden");
   }
 
@@ -2381,8 +2407,26 @@
       const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
       if (editor) {
         editor.innerHTML = gerarCertidaoModeloSistemaPwa(_editingCertItem, reg);
+        atualizarVisibilidadeAvisoVariaveisCertPwa();
       }
     });
+
+    const editorCertEl = document.getElementById("editorCertidaoPwa");
+    if (editorCertEl) {
+      const salvarSelCertPwa = () => {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && editorCertEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+          _ultimaSelecaoCertPwa = sel.getRangeAt(0).cloneRange();
+        }
+      };
+      editorCertEl.addEventListener("mouseup", salvarSelCertPwa);
+      editorCertEl.addEventListener("keyup", salvarSelCertPwa);
+      editorCertEl.addEventListener("touchend", salvarSelCertPwa);
+      editorCertEl.addEventListener("input", () => {
+        salvarSelCertPwa();
+        atualizarVisibilidadeAvisoVariaveisCertPwa();
+      });
+    }
 
     document.getElementById("btnCloseCertEditor")?.addEventListener("click", () => {
       modal.classList.add("hidden");

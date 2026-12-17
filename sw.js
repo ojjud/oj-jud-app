@@ -1,9 +1,9 @@
-const CACHE_NAME = "oj-jud-pwa-v39";
+const CACHE_NAME = "oj-jud-pwa-v40";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=39",
-  "./app.js?v=39",
+  "./styles.css?v=40",
+  "./app.js?v=40",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
