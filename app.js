@@ -2287,9 +2287,32 @@
           sel.addRange(range);
         }
       }
-      const selecionado = sel.toString();
-      if (!selecionado) return;
-      document.execCommand("insertText", false, aplicarTitleCasePwa(selecionado));
+      if (range.collapsed || range.toString().length === 0) return;
+      const startNode = range.startContainer;
+      const startOff = range.startOffset;
+      const endNode = range.endContainer;
+      const endOff = range.endOffset;
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null, false);
+      const nos = [];
+      let no;
+      while ((no = walker.nextNode())) {
+        if (range.intersectsNode(no)) nos.push(no);
+      }
+      for (const n of nos) {
+        const val = n.nodeValue || "";
+        const ini = (n === startNode) ? startOff : 0;
+        const fim = (n === endNode) ? endOff : val.length;
+        if (fim > ini) {
+          n.nodeValue = val.slice(0, ini) + aplicarTitleCasePwa(val.slice(ini, fim)) + val.slice(fim);
+        }
+      }
+      try {
+        const nr = document.createRange();
+        nr.setStart(startNode, Math.min(startOff, (startNode.nodeValue || "").length));
+        nr.setEnd(endNode, Math.min(endOff, (endNode.nodeValue || "").length));
+        sel.removeAllRanges();
+        sel.addRange(nr);
+      } catch (_) { }
     });
 
     document.getElementById("btnCertModeloSistema")?.addEventListener("click", () => {
