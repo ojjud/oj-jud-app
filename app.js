@@ -1381,7 +1381,7 @@
         eyeBtn.type = "button";
         eyeBtn.className = `mandado-cert-eye-btn${temCertEditada ? " edited" : ""}`;
         eyeBtn.title = "Visualizar e editar certidão";
-        eyeBtn.innerHTML = `<span>👁️</span><span>${temCertEditada ? "Certidão Editada" : "Editar Certidão"}</span>`;
+        eyeBtn.innerHTML = `<span>📄</span><span>${temCertEditada ? "Certidão Editada" : "Editar Certidão"}</span>`;
         eyeBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           abrirEditorCertidaoPwa(item);
@@ -2300,7 +2300,7 @@
       const chip = document.createElement("span");
       chip.className = "cert-data-chip";
       const spData = document.createElement("span");
-      spData.textContent = `🚶‍➡️ ${p.data}`;
+      spData.textContent = `💼 ${p.data}`;
       chip.appendChild(spData);
 
       if (p.hora) {
