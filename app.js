@@ -16,7 +16,9 @@
     tiposOptions: "ojjud_pwa_tipos_opt",
     tiposEditados: "ojjud_pwa_tipos_edit",
     sortBy: "ojjud_pwa_sort_by",
-    includeCoords: "ojjud_pwa_include_coords"
+    includeCoords: "ojjud_pwa_include_coords",
+    modelosCertidao: "ojjud_pwa_modelos_certidao_v1",
+    certidoesApp: "ojjud_pwa_certidoes_app_v1"
   };
 
   // =========================================================================
@@ -59,6 +61,8 @@
     calConfig: readJson(STORAGE_KEYS.calConfig, {}) || {},
     tiposOptions: readJson(STORAGE_KEYS.tiposOptions, []) || [],
     tiposEditados: readJson(STORAGE_KEYS.tiposEditados, {}) || {},
+    modelosCertidao: readJson(STORAGE_KEYS.modelosCertidao, []) || [],
+    certidoesApp: readJson(STORAGE_KEYS.certidoesApp, {}) || {},
     sortBy: localStorage.getItem(STORAGE_KEYS.sortBy) || "prazo",
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
     selectedMandado: null,
@@ -674,16 +678,19 @@
     let remoteMap = {};
     let remoteEstagios = {};
     let remoteTipos = {};
+    let remoteCertidoes = {};
     try {
       const remotePayload = await fetchVaultChannel("app_to_ext", passphrase);
       remoteMap = remotePayload?.diligencias || {};
       remoteEstagios = remotePayload?.estagios || {};
       remoteTipos = remotePayload?.tiposEditados || {};
+      remoteCertidoes = remotePayload?.certidoesApp || {};
     } catch (e) {
       if (e.code === "WRONG_E2EE_KEY" || e.code === "AUTH_REQUIRED") throw e;
       remoteMap = {};
       remoteEstagios = {};
       remoteTipos = {};
+      remoteCertidoes = {};
     }
 
     const merged = { ...remoteMap };
@@ -720,12 +727,26 @@
     state.tiposEditados = mergedTipos;
     writeJson(STORAGE_KEYS.tiposEditados, state.tiposEditados);
 
+    const mergedCertidoes = { ...remoteCertidoes };
+    for (const [k, v] of Object.entries(state.certidoesApp || {})) {
+      if (!v) continue;
+      const rem = mergedCertidoes[k];
+      const tsLoc = v.atualizadoEm ? Date.parse(v.atualizadoEm) : 0;
+      const tsRem = rem?.atualizadoEm ? Date.parse(rem.atualizadoEm) : 0;
+      if (!rem || tsLoc >= tsRem) {
+        mergedCertidoes[k] = { ...v, pendenteEnvio: false };
+      }
+    }
+    state.certidoesApp = mergedCertidoes;
+    writeJson(STORAGE_KEYS.certidoesApp, state.certidoesApp);
+
     const payload = {
       versao: 1,
       atualizadoEm: atualizadoEmIso,
       diligencias: merged,
       estagios: mergedEstagios,
-      tiposEditados: mergedTipos
+      tiposEditados: mergedTipos,
+      certidoesApp: mergedCertidoes
     };
     await upsertVaultChannel("app_to_ext", payload, passphrase);
     return merged;
@@ -880,7 +901,8 @@
       const hasPendingDil = Object.values(state.diligencias).some((d) => d && d.pendenteEnvio);
       const hasPendingEst = Object.values(state.estagios || {}).some((e) => e && e.pendenteEnvio);
       const hasPendingTipos = Object.values(state.tiposEditados || {}).some((t) => t && t.pendenteEnvio);
-      if (hasPendingDil || hasPendingEst || hasPendingTipos) {
+      const hasPendingCert = Object.values(state.certidoesApp || {}).some((c) => c && c.pendenteEnvio);
+      if (hasPendingDil || hasPendingEst || hasPendingTipos || hasPendingCert) {
         const nowIso = toLocalIsoOffset(
           new Date().toISOString().slice(0, 10),
           new Date().toTimeString().slice(0, 5)
@@ -926,6 +948,10 @@
       if (Array.isArray(payload?.tiposMandadosOpcoes) && payload.tiposMandadosOpcoes.length > 0) {
         state.tiposOptions = payload.tiposMandadosOpcoes;
         writeJson(STORAGE_KEYS.tiposOptions, state.tiposOptions);
+      }
+      if (Array.isArray(payload?.modelosCertidao)) {
+        state.modelosCertidao = payload.modelosCertidao;
+        writeJson(STORAGE_KEYS.modelosCertidao, state.modelosCertidao);
       }
       for (const m of lista) {
         const key = getStableKey(m);
@@ -1304,6 +1330,48 @@
       }
 
       main.appendChild(procRow);
+
+      if (state.activeTab === "concluidos") {
+        const keyCert = getStableKey(item) || getProcessDestKey(item);
+        const certObj = (keyCert && state.certidoesApp[keyCert]) || null;
+        const temCertEditada = Boolean(certObj?.certidaoHtml && String(certObj.certidaoHtml).trim());
+        const autoCertMarcado = Boolean(certObj?.certificarAutoPje);
+
+        const conclRow = document.createElement("div");
+        conclRow.className = "mandado-concluidos-actions";
+
+        const eyeBtn = document.createElement("button");
+        eyeBtn.type = "button";
+        eyeBtn.className = `mandado-cert-eye-btn${temCertEditada ? " edited" : ""}`;
+        eyeBtn.title = "Visualizar e editar certidão";
+        eyeBtn.innerHTML = `<span>👁️</span><span>${temCertEditada ? "Certidão Editada" : "Ver / Editar Certidão"}</span>`;
+        eyeBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          abrirEditorCertidaoPwa(item);
+        });
+        conclRow.appendChild(eyeBtn);
+
+        const chkLabel = document.createElement("label");
+        chkLabel.className = "mandado-cert-auto-label";
+        chkLabel.title = "Ao abrir este mandado no PJe, certificar automaticamente";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = autoCertMarcado;
+        chk.addEventListener("click", (ev) => ev.stopPropagation());
+        chk.addEventListener("change", async (ev) => {
+          ev.stopPropagation();
+          await salvarPreferenciaCertidaoApp(item, { certificarAutoPje: chk.checked });
+          showToast(chk.checked ? "Certificação automática no PJe ativada!" : "Certificação automática desativada.");
+        });
+        chkLabel.appendChild(chk);
+        const chkTxt = document.createElement("span");
+        chkTxt.textContent = "✅ Certificar no PJe";
+        chkLabel.appendChild(chkTxt);
+        chkLabel.addEventListener("click", (ev) => ev.stopPropagation());
+        conclRow.appendChild(chkLabel);
+
+        main.appendChild(conclRow);
+      }
 
       const bodyRow = document.createElement("div");
       bodyRow.className = "mandado-card-body-row";
@@ -1823,6 +1891,286 @@
     });
   }
 
+  const PRESETS_CERTIDAO_PWA = [
+    {
+      id: "modelo_preset_penhora_credito",
+      nome: "Penhora de Crédito",
+      atalho: true,
+      texto: "<p>Certifico que, [DATA ÚLTIMA DILIGÊNCIA], compareci à [ENDEREÇO DO DESTINATÁRIO], onde procedi à penhora de eventuais créditos da executada, intimando a destinatária [DESTINATÁRIO], na pessoa de FUNCIONÁRIO, CARGO, o qual recebeu cópia do mandado, tomou ciência da determinação de realizar a penhora de créditos da executada indicada no mandado e apôs sua assinatura no respectivo recibo.</p><p>Diante do exposto, devolvo o presente mandado para os devidos fins.</p>"
+    },
+    {
+      id: "modelo_preset_ninguem_casa",
+      nome: "Ninguém em casa",
+      atalho: true,
+      texto: "<p>Certifico que, [TODAS DATAS DILIGÊNCIAS], compareci à [ENDEREÇO DO DESTINATÁRIO], onde, em ambas as ocasiões, encontrei a residência fechada e sem moradores no local.</p><p>Certifico, outrossim, que obtive o contato telefônico d[TERMO_PARTE]. Assim, no dia [DATA DE HOJE], [VERBO_ATO] a senhora [DESTINATÁRIO] por meio eletrônico (WhatsApp), pelo telefone nº _____. Na oportunidade, [TERMO_PARTE] tomou ciência do teor do mandado, recebeu a contrafé e confirmou o recebimento, conforme comprovante (print) anexo.</p><p>Diante do exposto, devolvo o presente mandado e submeto o ato à apreciação e à convalidação do Juízo.</p>"
+    },
+    {
+      id: "modelo_preset_mudanca_audiencia",
+      nome: "Mudança de data audiência",
+      atalho: true,
+      texto: "<p>Certifico que, nesta data ([DATA DE HOJE]), procedo à devolução do presente mandado sem cumprimento, em razão da alteração da data da audiência e da consequente expedição de novo mandado.</p>"
+    },
+    {
+      id: "modelo_preset_pesquisa_negativa",
+      nome: "Pesquisa Negativa",
+      atalho: true,
+      texto: "<p>Sendo assim, certifico que, em cumprimento ao mandado de pesquisa básica, utilizei as ferramentas tecnológicas à disposição desta Justiça Especializada e não localizei bens livres e desembaraçados registrados em nome do(a) executado(a) que pudessem garantir total ou parcialmente a execução.</p>"
+    }
+  ];
+
+  let _editingCertItem = null;
+
+  async function salvarPreferenciaCertidaoApp(item, campos = {}) {
+    if (!item) return;
+    const key = getStableKey(item) || getProcessDestKey(item);
+    if (!key || key === "|") return;
+    const agoraIso = new Date().toISOString();
+    const atual = state.certidoesApp[key] || {
+      idMandado: String(item.idMandado || "").trim(),
+      numeroProcesso: String(item.numeroProcesso || "").trim(),
+      destinatario: String(item.destinatario || "").trim(),
+      certidaoHtml: "",
+      certificarAutoPje: false
+    };
+    state.certidoesApp[key] = {
+      ...atual,
+      ...campos,
+      idMandado: String(item.idMandado || atual.idMandado || "").trim(),
+      numeroProcesso: String(item.numeroProcesso || atual.numeroProcesso || "").trim(),
+      destinatario: String(item.destinatario || atual.destinatario || "").trim(),
+      atualizadoEm: agoraIso,
+      pendenteEnvio: true
+    };
+    writeJson(STORAGE_KEYS.certidoesApp, state.certidoesApp);
+
+    if (state.session && state.syncE2eeKey) {
+      try {
+        const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, agoraIso);
+        state.diligencias = merged;
+        writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: agoraIso, diligencias: merged });
+      } catch { }
+    }
+  }
+
+  function formatarDataBrPwa(isoOuBr) {
+    const s = String(isoOuBr || "").trim();
+    if (!s) {
+      const hj = new Date();
+      return `${String(hj.getDate()).padStart(2, "0")}/${String(hj.getMonth() + 1).padStart(2, "0")}/${hj.getFullYear()}`;
+    }
+    const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/);
+    if (mIso) {
+      return {
+        data: `${mIso[3]}/${mIso[2]}/${mIso[1]}`,
+        hora: mIso[4] ? `${mIso[4].replace(/^0/, "")}h${mIso[5]}` : ""
+      };
+    }
+    return { data: s, hora: "" };
+  }
+
+  function obterVerboAtoPwa(badgeLabel) {
+    const b = String(badgeLabel || "").toUpperCase();
+    if (b.includes("CITA")) return "CITEI";
+    if (b.includes("PENHORA")) return "PROCEDI À PENHORA";
+    if (b.includes("NOTIF")) return "NOTIFIQUEI";
+    return "INTIMEI";
+  }
+
+  function processarVariaveisModeloPwa(rawTexto, item, reg) {
+    let txt = String(rawTexto || "");
+    const hoje = new Date();
+    const hojeBr = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
+    const tentativas = Array.isArray(reg?.tentativas) && reg.tentativas.length > 0
+      ? reg.tentativas
+      : (reg?.dataHoraDiligencia ? [reg] : []);
+    const ult = tentativas[tentativas.length - 1] || reg || null;
+    const parUlt = ult?.dataHoraDiligencia ? formatarDataBrPwa(ult.dataHoraDiligencia) : { data: hojeBr, hora: "" };
+    const todasDatas = tentativas
+      .map(t => {
+        const p = formatarDataBrPwa(t?.dataHoraDiligencia);
+        return typeof p === "object" ? (p.hora ? `${p.data} (${p.hora})` : p.data) : p;
+      })
+      .filter(Boolean)
+      .join(", ") || hojeBr;
+
+    const dest = String(item?.destinatario || "").trim();
+    const end = String(reg?.enderecoAtualizado || item?.endereco || "").trim();
+    const proc = String(item?.numeroProcesso || "").trim();
+    const naPessoa = String(reg?.naPessoaDe || "").trim();
+    const verbo = obterVerboAtoPwa(item?.badgeLabel);
+    const isPj = String(item?.documento || "").replace(/\D/g, "").length > 11;
+    const termoParte = isPj ? "a executada/reclamada" : "o(a) destinatário(a)";
+
+    const subs = [
+      [/\[DATA DE HOJE\]/gi, hojeBr],
+      [/\[DATA [ÚU]LTIMA DILIG[ÊE]NCIA\]/gi, `no dia ${parUlt.data}${parUlt.hora ? `, às ${parUlt.hora}` : ""}`],
+      [/\[TODAS DATAS DILIG[ÊE]NCIAS\]/gi, todasDatas],
+      [/\[HORA\]/gi, parUlt.hora || ""],
+      [/\[ENDERE[ÇC]O DO DESTINAT[ÁA]RIO\]/gi, end],
+      [/\[ENDERE[ÇC]O\]/gi, end],
+      [/\[DESTINAT[ÁA]RIO\]/gi, dest],
+      [/\[PROCESSO\]/gi, proc],
+      [/\[NA PESSOA DE\]/gi, naPessoa || "responsável no local"],
+      [/\[VERBO_ATO\]/gi, verbo],
+      [/\[TERMO_PARTE\]/gi, termoParte],
+      [/\[ANOTACOES\]|\[ANOTA[ÇC][ÕO]ES\]/gi, String(reg?.anotacoes || "").trim()]
+    ];
+    for (const [rx, val] of subs) {
+      txt = txt.replace(rx, val);
+    }
+    if (!/<p|<div|<br/i.test(txt)) {
+      txt = txt.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
+    }
+    return txt;
+  }
+
+  function gerarCertidaoModeloSistemaPwa(item, reg) {
+    const dest = escapeHtml(item?.destinatario || "Destinatário");
+    const fant = String(item?.nomeFantasia || "").trim();
+    const destComFant = (fant && !String(item?.destinatario || "").toUpperCase().includes(fant.toUpperCase()))
+      ? `${dest} (${escapeHtml(fant)})`
+      : dest;
+    const end = escapeHtml(reg?.enderecoAtualizado || item?.endereco || "endereço constante do mandado");
+    const hoje = new Date();
+    const hojeBr = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
+    const dtObj = reg?.dataHoraDiligencia ? formatarDataBrPwa(reg.dataHoraDiligencia) : { data: hojeBr, hora: "" };
+    const trechoHora = dtObj.hora ? `, às ${escapeHtml(dtObj.hora)}` : "";
+    const verbo = obterVerboAtoPwa(item?.badgeLabel);
+    const resultado = String(reg?.resultado || "").toLowerCase();
+
+    if (resultado === "negativa") {
+      const obs = String(reg?.anotacoes || "").trim();
+      const trechoObs = obs ? ` ${escapeHtml(obs)}` : " não logrando êxito em localizar o(a) destinatário(a) no local.";
+      return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, para cumprimento do mandado em face de <strong>${destComFant}</strong>, onde${trechoObs}</p><p>Diante do exposto, devolvo o presente mandado para os devidos fins.</p>`;
+    }
+
+    const naPessoa = String(reg?.naPessoaDe || "").trim();
+    const trechoPessoa = naPessoa
+      ? `, na pessoa de <strong>${escapeHtml(naPessoa)}</strong>, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo.`
+      : `, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo.`;
+    return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, onde <strong>${verbo}</strong> <strong>${destComFant}</strong>${trechoPessoa}</p><p>Diante do exposto, devolvo o presente mandado devidamente cumprido para os devidos fins.</p>`;
+  }
+
+  function renderizarAtalhosModelosCertidaoPwa(filtro = "") {
+    const grid = document.getElementById("gridCertidaoAtalhos");
+    if (!grid) return;
+    const base = Array.isArray(state.modelosCertidao) && state.modelosCertidao.length > 0
+      ? state.modelosCertidao
+      : PRESETS_CERTIDAO_PWA;
+    const termo = String(filtro || "").trim().toLowerCase();
+    const lista = termo
+      ? base.filter(m => String(m.nome || "").toLowerCase().includes(termo))
+      : base.filter(m => m.atalho !== false);
+    const finalLista = lista.length > 0 ? lista : base.slice(0, 8);
+
+    grid.innerHTML = "";
+    finalLista.forEach((mod) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cert-modelo-chip";
+      btn.title = mod.nome;
+      btn.textContent = mod.nome;
+      btn.addEventListener("click", () => {
+        if (!_editingCertItem) return;
+        const editor = document.getElementById("editorCertidaoPwa");
+        const reg = findDiligenciaForItem(_editingCertItem);
+        if (editor) {
+          editor.innerHTML = processarVariaveisModeloPwa(mod.texto, _editingCertItem, reg);
+        }
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function abrirEditorCertidaoPwa(item) {
+    _editingCertItem = item;
+    const modal = document.getElementById("modalCertidaoEditor");
+    const destEl = document.getElementById("txtCertModalDest");
+    const procEl = document.getElementById("txtCertModalProc");
+    const editor = document.getElementById("editorCertidaoPwa");
+    const buscaInput = document.getElementById("inputCertBuscaModelo");
+    if (!modal || !editor) return;
+
+    if (destEl) destEl.textContent = item?.destinatario || "Destinatário";
+    if (procEl) procEl.textContent = `Proc: ${item?.numeroProcesso || "Não informado"}`;
+    if (buscaInput) {
+      buscaInput.value = "";
+      buscaInput.classList.add("hidden");
+    }
+
+    const key = getStableKey(item) || getProcessDestKey(item);
+    const certObj = (key && state.certidoesApp[key]) || null;
+    const reg = findDiligenciaForItem(item);
+    if (certObj?.certidaoHtml && String(certObj.certidaoHtml).trim()) {
+      editor.innerHTML = certObj.certidaoHtml;
+    } else {
+      editor.innerHTML = gerarCertidaoModeloSistemaPwa(item, reg);
+    }
+
+    renderizarAtalhosModelosCertidaoPwa("");
+    modal.classList.remove("hidden");
+  }
+
+  function vincularEventosEditorCertidaoPwa() {
+    const modal = document.getElementById("modalCertidaoEditor");
+    if (!modal) return;
+
+    modal.querySelectorAll(".cert-tb-btn[data-cmd]").forEach((btn) => {
+      btn.addEventListener("mousedown", (ev) => ev.preventDefault());
+      btn.addEventListener("click", () => {
+        const cmd = btn.getAttribute("data-cmd");
+        const editor = document.getElementById("editorCertidaoPwa");
+        if (!cmd || !editor) return;
+        editor.focus();
+        document.execCommand(cmd, false, null);
+      });
+    });
+
+    document.getElementById("btnCertModeloSistema")?.addEventListener("click", () => {
+      if (!_editingCertItem) return;
+      const editor = document.getElementById("editorCertidaoPwa");
+      const reg = findDiligenciaForItem(_editingCertItem);
+      if (editor) {
+        editor.innerHTML = gerarCertidaoModeloSistemaPwa(_editingCertItem, reg);
+      }
+    });
+
+    document.getElementById("btnCertToggleBuscaModelos")?.addEventListener("click", () => {
+      const inp = document.getElementById("inputCertBuscaModelo");
+      if (!inp) return;
+      inp.classList.toggle("hidden");
+      if (!inp.classList.contains("hidden")) {
+        renderizarAtalhosModelosCertidaoPwa(inp.value);
+        inp.focus();
+      } else {
+        renderizarAtalhosModelosCertidaoPwa("");
+      }
+    });
+
+    document.getElementById("inputCertBuscaModelo")?.addEventListener("input", (e) => {
+      renderizarAtalhosModelosCertidaoPwa(e.target.value);
+    });
+
+    document.getElementById("btnCloseCertEditor")?.addEventListener("click", () => {
+      modal.classList.add("hidden");
+    });
+    modal.addEventListener("click", (ev) => {
+      if (ev.target.id === "modalCertidaoEditor") {
+        modal.classList.add("hidden");
+      }
+    });
+
+    document.getElementById("btnSaveCertEditor")?.addEventListener("click", async () => {
+      if (!_editingCertItem) return;
+      const editor = document.getElementById("editorCertidaoPwa");
+      const html = String(editor?.innerHTML || "").trim();
+      modal.classList.add("hidden");
+      await salvarPreferenciaCertidaoApp(_editingCertItem, { certidaoHtml: html });
+      renderMandadosView();
+      showToast("Certidão salva e sincronizada!");
+    });
+  }
+
   function openNotaDialog(item) {
     const subEl = document.getElementById("txtNotaMandadoSub");
     const contentEl = document.getElementById("txtNotaMandadoConteudo");
@@ -2005,6 +2353,7 @@
         document.getElementById("modalCnpj").classList.add("hidden");
       }
     });
+    vincularEventosEditorCertidaoPwa();
     document.getElementById("btnSaveCustomBadge").addEventListener("click", () => {
       const lbl = String(document.getElementById("inputCustomBadgeLabel").value || "").trim().toUpperCase();
       if (!lbl || !_editingBadgeItem) return;

@@ -501,6 +501,211 @@ body {
   word-break: break-word;
 }
 
+/* Ações da aba Concluídos (Olho + Checkbox Certificar no PJe) */
+.mandado-concluidos-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.mandado-cert-eye-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mandado-cert-eye-btn.edited {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.mandado-cert-auto-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mandado-cert-auto-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #16a34a;
+  cursor: pointer;
+}
+
+/* Modal Editor de Certidão */
+.modal-certidao-card {
+  max-width: 560px;
+  width: 96vw;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.cert-modal-header {
+  background: #fefce8;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.cert-modal-dest {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e40af;
+  line-height: 1.25;
+}
+
+.cert-modal-proc {
+  font-size: 12px;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.cert-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+}
+
+.cert-toolbar-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.cert-tb-btn {
+  min-width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+}
+
+.cert-tb-btn:active {
+  background: #e2e8f0;
+}
+
+.cert-sys-btn {
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cert-editor-box {
+  min-height: 170px;
+  max-height: 36vh;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 0 0 8px 8px;
+  background: #ffffff;
+  padding: 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #0f172a;
+  outline: none;
+}
+
+.cert-editor-box p {
+  margin: 0 0 10px 0;
+}
+
+.cert-editor-box p:last-child {
+  margin-bottom: 0;
+}
+
+.cert-modelos-section {
+  margin-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 8px;
+}
+
+.cert-modelos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.cert-modelos-all-btn {
+  border: none;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.cert-modelos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 6px;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.cert-modelo-chip {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cert-modelo-chip:hover {
+  border-color: #3b82f6;
+  background: #eff6ff;
+}
+
 .mandado-addr-btn {
   display: flex;
   align-items: flex-start;

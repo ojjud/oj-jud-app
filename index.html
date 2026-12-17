@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -276,7 +276,50 @@
     </div>
   </div>
 
+  <!-- MODAL EDITOR DE CERTIDÃO (ABA CONCLUÍDOS) -->
+  <div id="modalCertidaoEditor" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-left modal-certidao-card">
+      <div class="cert-modal-header">
+        <div id="txtCertModalDest" class="cert-modal-dest">—</div>
+        <div id="txtCertModalProc" class="cert-modal-proc">—</div>
+      </div>
+
+      <div class="cert-toolbar">
+        <div class="cert-toolbar-btns">
+          <button type="button" class="cert-tb-btn" data-cmd="undo" title="Desfazer">↶</button>
+          <button type="button" class="cert-tb-btn" data-cmd="redo" title="Refazer">↷</button>
+          <button type="button" class="cert-tb-btn" data-cmd="bold" title="Negrito"><strong>B</strong></button>
+          <button type="button" class="cert-tb-btn" data-cmd="italic" title="Itálico"><em>I</em></button>
+          <button type="button" class="cert-tb-btn" data-cmd="underline" title="Sublinhado"><u>U</u></button>
+          <button type="button" class="cert-tb-btn" data-cmd="strikeThrough" title="Tachado"><s>S</s></button>
+          <button type="button" class="cert-tb-btn" data-cmd="removeFormat" title="Limpar formatação">aA</button>
+          <button type="button" class="cert-tb-btn" data-cmd="justifyLeft" title="Alinhar à esquerda">⫷</button>
+          <button type="button" class="cert-tb-btn" data-cmd="justifyCenter" title="Centralizar">☰</button>
+          <button type="button" class="cert-tb-btn" data-cmd="justifyRight" title="Alinhar à direita">⫸</button>
+          <button type="button" class="cert-tb-btn" data-cmd="justifyFull" title="Justificar">▤</button>
+        </div>
+        <button type="button" id="btnCertModeloSistema" class="cert-sys-btn">📱 Modelo do Sistema</button>
+      </div>
+
+      <div id="editorCertidaoPwa" class="cert-editor-box" contenteditable="true" spellcheck="true"></div>
+
+      <div class="cert-modelos-section">
+        <div class="cert-modelos-head">
+          <span>Atalhos de Modelos:</span>
+          <button type="button" id="btnCertToggleBuscaModelos" class="cert-modelos-all-btn">📄 Modelos</button>
+        </div>
+        <input type="search" id="inputCertBuscaModelo" class="search-input hidden" placeholder="Filtrar modelos..." style="margin-bottom:8px;padding:7px 10px;font-size:13px;" />
+        <div id="gridCertidaoAtalhos" class="cert-modelos-grid"></div>
+      </div>
+
+      <div class="row-end" style="margin-top:12px;gap:8px;">
+        <button type="button" id="btnCloseCertEditor" class="btn btn-text">Fechar</button>
+        <button type="button" id="btnSaveCertEditor" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Salvar Certidão</button>
+      </div>
+    </div>
+  </div>
+
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=29"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>
