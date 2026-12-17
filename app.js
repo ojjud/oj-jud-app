@@ -2340,6 +2340,11 @@
     renderizarAtalhosModelosCertidaoPwa("");
     atualizarVisibilidadeAvisoVariaveisCertPwa();
     modal.classList.remove("hidden");
+    try {
+      if (!history.state || !history.state.ojModalCert) {
+        history.pushState({ ojModalCert: true }, "");
+      }
+    } catch (_) { }
   }
 
   function vincularEventosEditorCertidaoPwa() {
@@ -2481,12 +2486,25 @@
       });
     }
 
-    document.getElementById("btnCloseCertEditor")?.addEventListener("click", () => {
+    const fecharModalCertidaoLimpo = (fromPopstate = false) => {
       modal.classList.add("hidden");
+      if (!fromPopstate && history.state && history.state.ojModalCert) {
+        try { history.back(); } catch (_) { }
+      }
+    };
+
+    window.addEventListener("popstate", () => {
+      if (!modal.classList.contains("hidden")) {
+        fecharModalCertidaoLimpo(true);
+      }
+    });
+
+    document.getElementById("btnCloseCertEditor")?.addEventListener("click", () => {
+      fecharModalCertidaoLimpo(false);
     });
     modal.addEventListener("click", (ev) => {
       if (ev.target.id === "modalCertidaoEditor") {
-        modal.classList.add("hidden");
+        fecharModalCertidaoLimpo(false);
       }
     });
 
@@ -2494,7 +2512,7 @@
       if (!_editingCertItem) return;
       const editor = document.getElementById("editorCertidaoPwa");
       const html = String(editor?.innerHTML || "").trim();
-      modal.classList.add("hidden");
+      fecharModalCertidaoLimpo(false);
       await salvarPreferenciaCertidaoApp(_editingCertItem, { certidaoHtml: html });
       renderMandadosView();
       showToast("Certidão salva e sincronizada!");
