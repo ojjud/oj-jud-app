@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e40af" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -11,8 +13,9 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=51" />
+  <link rel="stylesheet" href="styles.css?v=52" />
 </head>
+
 <body>
   <div id="app" class="app-root">
     <!-- TELA 1: LOGIN SUPABASE -->
@@ -28,7 +31,8 @@
           </label>
           <label class="field-label">
             <span>Senha</span>
-            <input type="password" id="inputLoginPassword" required autocomplete="current-password" placeholder="Sua senha" />
+            <input type="password" id="inputLoginPassword" required autocomplete="current-password"
+              placeholder="Sua senha" />
           </label>
           <p id="loginError" class="msg-error hidden"></p>
           <button type="submit" id="btnLoginSubmit" class="btn btn-primary btn-full">Entrar</button>
@@ -43,11 +47,13 @@
           <div class="topbar-title">Sincronização Segura (E2EE)</div>
           <div class="topbar-sub">Criptografia Ponta a Ponta</div>
         </div>
-        <button type="button" id="btnSyncKeyCancel" class="icon-btn hidden" title="Cancelar" aria-label="Cancelar">✕</button>
+        <button type="button" id="btnSyncKeyCancel" class="icon-btn hidden" title="Cancelar"
+          aria-label="Cancelar">✕</button>
       </header>
       <main class="page-body">
         <p class="hint-text">
-          Digite a mesma <strong>Chave / PIN de Sincronização</strong> que você configurou na extensão OJ-JUD no computador
+          Digite a mesma <strong>Chave / PIN de Sincronização</strong> que você configurou na extensão OJ-JUD no
+          computador
           (em <em>Configurações → Backup</em>).
         </p>
 
@@ -55,8 +61,10 @@
           <label class="field-label">
             <span>Chave / PIN de Sincronização (E2EE)</span>
             <div style="display:flex;gap:8px;align-items:center;">
-              <input type="password" id="inputSyncE2eeKey" placeholder="Mínimo 6 caracteres" autocomplete="off" style="flex:1;" required />
-              <button type="button" id="btnToggleSyncKey" class="btn btn-outline" style="padding:10px 12px;" title="Mostrar/ocultar">👁️</button>
+              <input type="password" id="inputSyncE2eeKey" placeholder="Mínimo 6 caracteres" autocomplete="off"
+                style="flex:1;" required />
+              <button type="button" id="btnToggleSyncKey" class="btn btn-outline" style="padding:10px 12px;"
+                title="Mostrar/ocultar">👁️</button>
             </div>
           </label>
           <p id="syncKeyError" class="msg-error hidden"></p>
@@ -78,9 +86,12 @@
           <div id="txtMandadosFolder" class="topbar-sub">Sincronização • 🔒 E2EE</div>
         </div>
         <div class="topbar-actions">
-          <button type="button" id="btnSyncMandados" class="icon-btn" title="Atualizar" aria-label="Atualizar">↻</button>
-          <button type="button" id="btnOpenCalendario" class="icon-btn" title="Calendário de diligências" aria-label="Calendário de diligências">📅</button>
-          <button type="button" id="btnOpenProfile" class="icon-btn" title="Perfil do usuário" aria-label="Perfil do usuário">👤</button>
+          <button type="button" id="btnSyncMandados" class="icon-btn" title="Atualizar"
+            aria-label="Atualizar">↻</button>
+          <button type="button" id="btnOpenCalendario" class="icon-btn" title="Calendário de diligências"
+            aria-label="Calendário de diligências">📅</button>
+          <button type="button" id="btnOpenProfile" class="icon-btn" title="Perfil do usuário"
+            aria-label="Perfil do usuário">👤</button>
         </div>
       </header>
       <main class="page-body">
@@ -90,7 +101,8 @@
           <button type="button" id="tabAppConcluidos" class="app-tab">Concluídos (0)</button>
         </div>
         <div class="search-wrap">
-          <input type="search" id="inputSearchMandados" class="search-input" placeholder="Buscar nome, endereço ou processo..." />
+          <input type="search" id="inputSearchMandados" class="search-input"
+            placeholder="Buscar nome, endereço ou processo..." />
           <button type="button" id="btnClearSearch" class="search-clear hidden" aria-label="Limpar busca">✕</button>
         </div>
         <div id="rowBadgeFilters" class="chips-row hidden"></div>
@@ -206,7 +218,8 @@
         <p id="txtProfileEmail" class="modal-sub">—</p>
         <hr class="divider" />
         <p id="txtProfileFolder" class="modal-folder">Sincronização: 🔒 E2EE (AES-256-GCM)</p>
-        <button type="button" id="btnChangeFolder" class="btn btn-outline" style="width:100%;margin-bottom:10px;">🔐 Chave E2EE</button>
+        <button type="button" id="btnChangeFolder" class="btn btn-outline" style="width:100%;margin-bottom:10px;">🔐
+          Chave E2EE</button>
         <div class="modal-actions">
           <button type="button" id="btnCloseProfile" class="btn btn-text">Fechar</button>
           <button type="button" id="btnLogout" class="btn btn-danger">Sair da conta</button>
@@ -218,7 +231,8 @@
     <div id="modalMaps" class="modal-backdrop hidden">
       <div class="modal-card modal-card-left">
         <h2 class="modal-title" style="text-align:left;">Google Maps</h2>
-        <p class="hint-small" style="margin-bottom:8px;">Confira ou ajuste o endereço limpo antes de abrir (o endereço original do mandado não será alterado):</p>
+        <p class="hint-small" style="margin-bottom:8px;">Confira ou ajuste o endereço limpo antes de abrir (o endereço
+          original do mandado não será alterado):</p>
         <label class="field-label">
           <span>Endereço para o Maps</span>
           <textarea id="inputMapsAddress" rows="3"></textarea>
@@ -244,8 +258,10 @@
       <p id="txtEditBadgeMandado" class="hint-small" style="margin-bottom:10px;"></p>
       <div id="gridBadgeOptions" class="badge-options-grid"></div>
       <div class="row-gap" style="margin-top:10px;">
-        <input type="text" id="inputCustomBadgeLabel" class="search-input" placeholder="Ou digite outro tipo..." style="flex:1;padding:8px 10px;" />
-        <button type="button" id="btnSaveCustomBadge" class="btn btn-primary" style="padding:8px 14px;font-size:13px;">Salvar</button>
+        <input type="text" id="inputCustomBadgeLabel" class="search-input" placeholder="Ou digite outro tipo..."
+          style="flex:1;padding:8px 10px;" />
+        <button type="button" id="btnSaveCustomBadge" class="btn btn-primary"
+          style="padding:8px 14px;font-size:13px;">Salvar</button>
       </div>
       <div class="row-end" style="margin-top:8px;">
         <button type="button" id="btnCancelEditBadge" class="btn btn-text">Fechar</button>
@@ -260,7 +276,8 @@
       <p id="txtNotaMandadoSub" class="hint-small" style="margin-bottom:10px;"></p>
       <div id="txtNotaMandadoConteudo" class="mandado-nota-box"></div>
       <div class="row-end" style="margin-top:12px;">
-        <button type="button" id="btnCloseNota" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Fechar</button>
+        <button type="button" id="btnCloseNota" class="btn btn-primary"
+          style="padding:8px 16px;font-size:13px;">Fechar</button>
       </div>
     </div>
   </div>
@@ -272,7 +289,8 @@
       <p id="txtCnpjModalSub" class="hint-small" style="margin-bottom:10px;"></p>
       <div id="txtCnpjModalBody" class="cnpj-info-box"></div>
       <div class="row-end" style="margin-top:12px;">
-        <button type="button" id="btnCloseCnpj" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Fechar</button>
+        <button type="button" id="btnCloseCnpj" class="btn btn-primary"
+          style="padding:8px 16px;font-size:13px;">Fechar</button>
       </div>
     </div>
   </div>
@@ -294,8 +312,10 @@
           <button type="button" class="cert-tb-btn" data-cmd="italic" title="Itálico"><em>I</em></button>
           <button type="button" class="cert-tb-btn" data-cmd="underline" title="Sublinhado"><u>U</u></button>
           <button type="button" class="cert-tb-btn" data-cmd="strikeThrough" title="Tachado"><s>S</s></button>
-          <button type="button" id="btnCertAlternarCase" class="cert-tb-btn" title="Alternar maiúsculas/minúsculas"><strong>aA</strong></button>
-          <button type="button" id="btnCertTitleCase" class="cert-tb-btn" title="Primeira letra maiúscula (Title Case)"><strong>Aa</strong></button>
+          <button type="button" id="btnCertAlternarCase" class="cert-tb-btn"
+            title="Alternar maiúsculas/minúsculas"><strong>aA</strong></button>
+          <button type="button" id="btnCertTitleCase" class="cert-tb-btn"
+            title="Primeira letra maiúscula (Title Case)"><strong>Aa</strong></button>
           <button type="button" class="cert-tb-btn" data-cmd="justifyLeft" title="Alinhar à esquerda">⫷</button>
           <button type="button" class="cert-tb-btn" data-cmd="justifyCenter" title="Centralizar">☰</button>
           <button type="button" class="cert-tb-btn" data-cmd="justifyRight" title="Alinhar à direita">⫸</button>
@@ -312,13 +332,23 @@
         <div id="gridCertidaoAtalhos" class="cert-modelos-grid"></div>
       </div>
 
-      <p id="txtCertVarsHint" class="cert-vars-hint hidden">ℹ️ Variáveis em <span class="cert-var-pendente">vermelho</span> serão preenchidas automaticamente na extensão do navegador caso não sejam alteradas no celular.</p>
+      <p id="txtCertVarsHint" class="cert-vars-hint hidden">ℹ️ Variáveis em <span
+          class="cert-var-pendente">vermelho</span> serão preenchidas automaticamente na extensão do navegador caso não
+        sejam alteradas no celular.</p>
 
       <div class="row-between" style="margin-top:10px;gap:8px;align-items:center;">
-        <button type="button" id="btnDeleteCertEditor" class="btn btn-text" style="color:#dc2626;padding:8px 10px;" title="Excluir certidão salva" aria-label="Excluir certidão salva">🗑️</button>
+        <button type="button" id="btnDeleteCertEditor" title="Excluir certidão salva" aria-label="Excluir certidão salva"
+          style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:8px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
         <div style="display:flex;gap:8px;align-items:center;">
           <button type="button" id="btnCloseCertEditor" class="btn btn-text">Fechar</button>
-          <button type="button" id="btnSaveCertEditor" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Salvar Certidão</button>
+          <button type="button" id="btnSaveCertEditor" class="btn btn-primary"
+            style="padding:8px 16px;font-size:13px;">Salvar Certidão</button>
         </div>
       </div>
     </div>
@@ -347,12 +377,14 @@
       </div>
       <div id="listaDiaCalendarioPwa" class="cal-day-acts hidden"></div>
       <div class="row-end" style="margin-top:8px;">
-        <button type="button" id="btnCloseCalendario" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Fechar</button>
+        <button type="button" id="btnCloseCalendario" class="btn btn-primary"
+          style="padding:8px 16px;font-size:13px;">Fechar</button>
       </div>
     </div>
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=51"></script>
+  <script src="app.js?v=52"></script>
 </body>
+
 </html>

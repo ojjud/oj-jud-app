@@ -987,8 +987,7 @@
       state.atualizadoEm = agoraSync.toISOString();
       writeJson(STORAGE_KEYS.mandados, { ...payload, atualizadoEm: state.atualizadoEm });
       if (statusEl) {
-        const horaSync = agoraSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s) • ${horaSync}`;
+        statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s)`;
       }
       renderMandadosView();
       if (isManual) showToast("Lista atualizada!");
@@ -1014,7 +1013,7 @@
     document.getElementById("txtMandadosFolder").textContent = formatarSubtituloSyncPwa(state.atualizadoEm);
     const statusEl = document.getElementById("txtMandadosStatus");
     if (!statusEl.textContent) {
-      statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
+      statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s)`;
     }
 
     // Chips de filtro por badge
