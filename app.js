@@ -2152,6 +2152,22 @@
     }
 
     const resultado = String(reg?.resultado || "").toLowerCase();
+
+    // 1. Verifica se há modelo personalizado do usuário vinculado ao ato e situação (mesma regra da extensão)
+    if (Array.isArray(state.modelosCertidao) && state.modelosCertidao.length > 0) {
+      const sitAtual = resultado === "negativa" ? "negativa" : "positiva";
+      const modVinc = state.modelosCertidao.find((m) => {
+        const va = m?.vinculoAto;
+        if (!va || va.modo === "whatsapp" || va.modo === "nenhum" || !va.ativo) return false;
+        const sits = Array.isArray(va.situacoes) ? va.situacoes.map(s => String(s || "").toLowerCase()) : [];
+        if (sits.length > 0 && !sits.includes(sitAtual)) return false;
+        const atoMod = String(va.ato || "").toLowerCase();
+        return atoMod && (atoMod === tipoAto || atoMod === "todos");
+      });
+      if (modVinc && modVinc.texto) {
+        return processarVariaveisModeloPwa(modVinc.texto, item, reg);
+      }
+    }
     const termoParteVal = String(item?.termoParte || "").trim();
     const termoParteHtml = termoParteVal
       ? escapeHtml(termoParteVal)
