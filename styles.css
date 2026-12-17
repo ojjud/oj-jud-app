@@ -918,6 +918,24 @@ body {
   text-align: left;
 }
 
+#modalCertidaoEditor.modal-backdrop {
+  padding: 0;
+}
+
+#modalCertidaoEditor .modal-certidao-card {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)) 14px;
+  box-sizing: border-box;
+}
+
 .modal-avatar {
   font-size: 36px;
 }

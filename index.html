@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=38" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -307,13 +307,11 @@
       <div class="cert-modelos-section">
         <div class="cert-modelos-head">
           <span>Atalhos de Modelos:</span>
-          <button type="button" id="btnCertToggleBuscaModelos" class="cert-modelos-all-btn">📄 Modelos</button>
         </div>
-        <input type="search" id="inputCertBuscaModelo" class="search-input hidden" placeholder="Filtrar modelos..." style="margin-bottom:8px;padding:7px 10px;font-size:13px;" />
         <div id="gridCertidaoAtalhos" class="cert-modelos-grid"></div>
       </div>
 
-      <p class="cert-vars-hint">ℹ️ Variáveis em <span class="cert-var-pendente">vermelho</span> serão preenchidas automaticamente na extensão do navegador caso não sejam alteradas no celular.</p>
+      <p id="txtCertVarsHint" class="cert-vars-hint hidden">ℹ️ Variáveis em <span class="cert-var-pendente">vermelho</span> serão preenchidas automaticamente na extensão do navegador caso não sejam alteradas no celular.</p>
 
       <div class="row-end" style="margin-top:10px;gap:8px;">
         <button type="button" id="btnCloseCertEditor" class="btn btn-text">Fechar</button>
@@ -323,6 +321,6 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=37"></script>
+  <script src="app.js?v=38"></script>
 </body>
 </html>

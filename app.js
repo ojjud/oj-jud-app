@@ -2154,6 +2154,7 @@
         const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
         if (editor) {
           editor.innerHTML = processarVariaveisModeloPwa(mod.texto, _editingCertItem, reg);
+          atualizarVisibilidadeAvisoVariaveisCertPwa();
         }
       });
       grid.appendChild(btn);
@@ -2167,13 +2168,20 @@
     return s ? (s.charAt(0).toUpperCase() + s.slice(1)) : "";
   }
 
+  function atualizarVisibilidadeAvisoVariaveisCertPwa() {
+    const editor = document.getElementById("editorCertidaoPwa");
+    const hint = document.getElementById("txtCertVarsHint");
+    if (!editor || !hint) return;
+    const temPendente = Boolean(editor.querySelector(".cert-var-pendente"));
+    hint.classList.toggle("hidden", !temPendente);
+  }
+
   function abrirEditorCertidaoPwa(item) {
     _editingCertItem = item;
     const modal = document.getElementById("modalCertidaoEditor");
     const destEl = document.getElementById("txtCertModalDest");
     const procEl = document.getElementById("txtCertModalProc");
     const editor = document.getElementById("editorCertidaoPwa");
-    const buscaInput = document.getElementById("inputCertBuscaModelo");
     if (!modal || !editor) return;
 
     if (destEl) {
@@ -2186,10 +2194,6 @@
       }
     }
     if (procEl) procEl.textContent = `Proc: ${item?.numeroProcesso || "Não informado"}`;
-    if (buscaInput) {
-      buscaInput.value = "";
-      buscaInput.classList.add("hidden");
-    }
 
     const key = getStableKey(item) || getProcessDestKey(item);
     const certObj = (key && state.certidoesApp[key]) || null;
@@ -2201,6 +2205,7 @@
     }
 
     renderizarAtalhosModelosCertidaoPwa("");
+    atualizarVisibilidadeAvisoVariaveisCertPwa();
     modal.classList.remove("hidden");
   }
 
@@ -2321,23 +2326,12 @@
       const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
       if (editor) {
         editor.innerHTML = gerarCertidaoModeloSistemaPwa(_editingCertItem, reg);
+        atualizarVisibilidadeAvisoVariaveisCertPwa();
       }
     });
 
-    document.getElementById("btnCertToggleBuscaModelos")?.addEventListener("click", () => {
-      const inp = document.getElementById("inputCertBuscaModelo");
-      if (!inp) return;
-      inp.classList.toggle("hidden");
-      if (!inp.classList.contains("hidden")) {
-        renderizarAtalhosModelosCertidaoPwa(inp.value);
-        inp.focus();
-      } else {
-        renderizarAtalhosModelosCertidaoPwa("");
-      }
-    });
-
-    document.getElementById("inputCertBuscaModelo")?.addEventListener("input", (e) => {
-      renderizarAtalhosModelosCertidaoPwa(e.target.value);
+    document.getElementById("editorCertidaoPwa")?.addEventListener("input", () => {
+      atualizarVisibilidadeAvisoVariaveisCertPwa();
     });
 
     document.getElementById("btnCloseCertEditor")?.addEventListener("click", () => {
