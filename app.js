@@ -793,7 +793,7 @@
         const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, agoraIso);
         state.diligencias = merged;
         writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: agoraIso, diligencias: merged });
-      } catch {}
+      } catch { }
     }
   }
 
@@ -856,13 +856,13 @@
     detail: document.getElementById("viewDetail")
   };
 
-  function showToast(texto) {
+  function showToast(texto, duracaoMs = 2800) {
     const toastEl = document.getElementById("appToast");
     if (!toastEl) return;
     toastEl.textContent = String(texto || "");
     toastEl.classList.remove("hidden");
     clearTimeout(window._ojToastTimer);
-    window._ojToastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2800);
+    window._ojToastTimer = setTimeout(() => toastEl.classList.add("hidden"), duracaoMs);
   }
 
   function showView(name) {
@@ -2603,7 +2603,7 @@
       fecharModalCertidaoLimpo(false);
       await salvarPreferenciaCertidaoApp(_editingCertItem, { certidaoHtml: html, certificarAutoPje: true });
       renderMandadosView();
-      showToast("Certidão salva e sincronizada!");
+      showToast('Certidão salva! "Certificar no PJe" foi marcado automaticamente.', 4200);
     });
   }
 
