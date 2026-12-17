@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=49" />
+  <link rel="stylesheet" href="styles.css?v=50" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -301,7 +301,6 @@
           <button type="button" class="cert-tb-btn" data-cmd="justifyRight" title="Alinhar à direita">⫸</button>
           <button type="button" class="cert-tb-btn" data-cmd="justifyFull" title="Justificar">▤</button>
         </div>
-        <button type="button" id="btnCertModeloSistema" class="cert-sys-btn">📱 Modelo do Sistema</button>
       </div>
 
       <div id="editorCertidaoPwa" class="cert-editor-box" contenteditable="true" spellcheck="true"></div>
@@ -315,9 +314,12 @@
 
       <p id="txtCertVarsHint" class="cert-vars-hint hidden">ℹ️ Variáveis em <span class="cert-var-pendente">vermelho</span> serão preenchidas automaticamente na extensão do navegador caso não sejam alteradas no celular.</p>
 
-      <div class="row-end" style="margin-top:10px;gap:8px;">
-        <button type="button" id="btnCloseCertEditor" class="btn btn-text">Fechar</button>
-        <button type="button" id="btnSaveCertEditor" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Salvar Certidão</button>
+      <div class="row-between" style="margin-top:10px;gap:8px;align-items:center;">
+        <button type="button" id="btnDeleteCertEditor" class="btn btn-text" style="color:#dc2626;padding:8px 10px;" title="Excluir certidão salva" aria-label="Excluir certidão salva">🗑️</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="btnCloseCertEditor" class="btn btn-text">Fechar</button>
+          <button type="button" id="btnSaveCertEditor" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Salvar Certidão</button>
+        </div>
       </div>
     </div>
   </div>
@@ -351,6 +353,6 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=49"></script>
+  <script src="app.js?v=50"></script>
 </body>
 </html>

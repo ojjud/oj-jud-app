@@ -2493,17 +2493,6 @@
       } catch (_) { }
     });
 
-    document.getElementById("btnCertModeloSistema")?.addEventListener("click", () => {
-      if (!_editingCertItem) return;
-      _ultimoModeloCertPwa = null;
-      const editor = document.getElementById("editorCertidaoPwa");
-      const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
-      if (editor) {
-        editor.innerHTML = gerarCertidaoModeloSistemaPwa(_editingCertItem, reg);
-        atualizarVisibilidadeAvisoVariaveisCertPwa();
-      }
-    });
-
     const editorCertEl = document.getElementById("editorCertidaoPwa");
     if (editorCertEl) {
       const salvarSelCertPwa = () => {
@@ -2541,6 +2530,15 @@
       if (ev.target.id === "modalCertidaoEditor") {
         fecharModalCertidaoLimpo(false);
       }
+    });
+
+    document.getElementById("btnDeleteCertEditor")?.addEventListener("click", async () => {
+      if (!_editingCertItem) return;
+      const itemAlvo = _editingCertItem;
+      fecharModalCertidaoLimpo(false);
+      await salvarPreferenciaCertidaoApp(itemAlvo, { certidaoHtml: "", certificarAutoPje: false });
+      renderMandadosView();
+      showToast("Certidão excluída!");
     });
 
     document.getElementById("btnSaveCertEditor")?.addEventListener("click", async () => {
