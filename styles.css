@@ -515,14 +515,15 @@ body {
 .mandado-cert-eye-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   border: 1px solid #bfdbfe;
   background: #eff6ff;
   color: #1e40af;
   border-radius: 7px;
-  padding: 4px 9px;
+  padding: 5px 10px;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -539,6 +540,7 @@ body {
   font-size: 12px;
   font-weight: 600;
   color: #334155;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
 }

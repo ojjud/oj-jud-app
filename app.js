@@ -1329,7 +1329,19 @@
         procRow.appendChild(notaBtn);
       }
 
-      main.appendChild(procRow);
+      const bodyRow = document.createElement("div");
+      bodyRow.className = "mandado-card-body-row";
+      bodyRow.appendChild(main);
+
+      if (reg && (reg.resultado === "positiva" || reg.resultado === "negativa")) {
+        const chip = document.createElement("span");
+        chip.className = `status-chip ${reg.resultado}`;
+        chip.textContent = reg.resultado === "positiva" ? "Positiva" : "Negativa";
+        bodyRow.appendChild(chip);
+      }
+
+      card.appendChild(bodyRow);
+      card.appendChild(procRow);
 
       if (state.activeTab === "concluidos") {
         const keyCert = getStableKey(item) || getProcessDestKey(item);
@@ -1344,7 +1356,7 @@
         eyeBtn.type = "button";
         eyeBtn.className = `mandado-cert-eye-btn${temCertEditada ? " edited" : ""}`;
         eyeBtn.title = "Visualizar e editar certidão";
-        eyeBtn.innerHTML = `<span>👁️</span><span>${temCertEditada ? "Certidão Editada" : "Ver / Editar Certidão"}</span>`;
+        eyeBtn.innerHTML = `<span>👁️</span><span>${temCertEditada ? "Certidão Editada" : "Editar Certidão"}</span>`;
         eyeBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           abrirEditorCertidaoPwa(item);
@@ -1370,21 +1382,8 @@
         chkLabel.addEventListener("click", (ev) => ev.stopPropagation());
         conclRow.appendChild(chkLabel);
 
-        main.appendChild(conclRow);
+        card.appendChild(conclRow);
       }
-
-      const bodyRow = document.createElement("div");
-      bodyRow.className = "mandado-card-body-row";
-      bodyRow.appendChild(main);
-
-      if (reg && (reg.resultado === "positiva" || reg.resultado === "negativa")) {
-        const chip = document.createElement("span");
-        chip.className = `status-chip ${reg.resultado}`;
-        chip.textContent = reg.resultado === "positiva" ? "Positiva" : "Negativa";
-        bodyRow.appendChild(chip);
-      }
-
-      card.appendChild(bodyRow);
 
       let startX = 0;
       let startY = 0;
@@ -2073,7 +2072,7 @@
       btn.addEventListener("click", () => {
         if (!_editingCertItem) return;
         const editor = document.getElementById("editorCertidaoPwa");
-        const reg = findDiligenciaForItem(_editingCertItem);
+        const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
         if (editor) {
           editor.innerHTML = processarVariaveisModeloPwa(mod.texto, _editingCertItem, reg);
         }
@@ -2100,7 +2099,7 @@
 
     const key = getStableKey(item) || getProcessDestKey(item);
     const certObj = (key && state.certidoesApp[key]) || null;
-    const reg = findDiligenciaForItem(item);
+    const reg = findDiligenciaForMandado(state.diligencias, item);
     if (certObj?.certidaoHtml && String(certObj.certidaoHtml).trim()) {
       editor.innerHTML = certObj.certidaoHtml;
     } else {
@@ -2129,7 +2128,7 @@
     document.getElementById("btnCertModeloSistema")?.addEventListener("click", () => {
       if (!_editingCertItem) return;
       const editor = document.getElementById("editorCertidaoPwa");
-      const reg = findDiligenciaForItem(_editingCertItem);
+      const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
       if (editor) {
         editor.innerHTML = gerarCertidaoModeloSistemaPwa(_editingCertItem, reg);
       }
