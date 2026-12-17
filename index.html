@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=61" />
+  <link rel="stylesheet" href="styles.css?v=62" />
 </head>
 
 <body>
@@ -135,13 +135,11 @@
       </header>
       <main class="page-body detail-stack">
         <div class="detail-card-head">
-          <div class="detail-card-top">
-            <div id="txtDetailDestinatario" class="detail-card-dest">—</div>
-            <div id="slotDetailBadge"></div>
-          </div>
+          <div id="slotDetailBadge"></div>
+          <div id="txtDetailDestinatario" class="meta-value-name">—</div>
           <div id="txtDetailDocumento" class="meta-value-doc hidden"></div>
-          <div id="txtDetailProcesso" class="cert-modal-proc">—</div>
-          <div id="rowDetailDatas" class="cert-modal-datas hidden"></div>
+          <div id="txtDetailTermoParte" class="mandado-termo-parte hidden"></div>
+          <div id="txtDetailProcesso" class="mandado-proc">—</div>
         </div>
 
         <label class="field-label">
@@ -299,7 +297,10 @@
   <div id="modalCertidaoEditor" class="modal-backdrop hidden">
     <div class="modal-card modal-card-left modal-certidao-card">
       <div class="cert-modal-header">
+        <div id="slotCertModalBadge"></div>
         <div id="txtCertModalDest" class="cert-modal-dest">—</div>
+        <div id="txtCertModalDoc" class="meta-value-doc hidden"></div>
+        <div id="txtCertModalTermo" class="mandado-termo-parte hidden"></div>
         <div id="txtCertModalProc" class="cert-modal-proc">—</div>
         <div id="rowCertModalDatas" class="cert-modal-datas hidden"></div>
       </div>
@@ -385,7 +386,7 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=61"></script>
+  <script src="app.js?v=62"></script>
 </body>
 
 </html>

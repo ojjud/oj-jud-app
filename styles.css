@@ -149,61 +149,16 @@ body {
 }
 
 .detail-card-head {
-  background: #fefce8;
-  border: 1px solid #fde68a;
-  border-radius: 8px;
-  padding: 6px 9px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  line-height: 1.2;
+  gap: 1px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e2e8f0;
+  line-height: 1.25;
 }
 
-.detail-card-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.detail-card-dest {
-  font-size: 13px;
-  font-weight: 700;
-  color: #1e40af;
-  line-height: 1.22;
-  flex: 1;
-  min-width: 0;
-}
-
-.detail-card-head .badge-pill {
-  font-size: 9.5px;
-  padding: 2px 6px;
-  flex-shrink: 0;
-}
-
-.detail-card-head .meta-value-doc {
-  font-size: 11.5px;
-  margin-top: 0;
-}
-
-.detail-card-head .cert-modal-proc {
-  font-size: 11.5px;
-  margin-top: 0;
-}
-
-.detail-card-head .cert-modal-datas {
-  margin-top: 3px;
-  gap: 4px;
-}
-
-.detail-data-chip {
-  font-size: 11px;
-  padding: 1px 7px;
-}
-
-.detail-data-hora {
-  font-weight: 700;
-  color: #0f172a;
+.detail-card-head .meta-value-name {
+  margin-top: 1px;
 }
 
 .btn-detail-compact {
@@ -688,31 +643,49 @@ body {
 }
 
 .cert-modal-header {
-  background: #fefce8;
-  border: 1px solid #fde68a;
-  border-radius: 8px;
-  padding: 8px 10px;
-  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #e2e8f0;
+  line-height: 1.2;
+}
+
+.cert-modal-header .badge-pill {
+  font-size: 9.5px;
+  padding: 2px 7px;
+  align-self: flex-start;
 }
 
 .cert-modal-dest {
-  font-size: 14px;
-  font-weight: 700;
-  color: #1e40af;
-  line-height: 1.25;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.22;
+  margin-top: 1px;
+}
+
+.cert-modal-header .meta-value-doc {
+  font-size: 11.5px;
+  margin-top: 0;
+}
+
+.cert-modal-header .mandado-termo-parte {
+  font-size: 11.5px;
 }
 
 .cert-modal-proc {
-  font-size: 12px;
-  color: #475569;
-  margin-top: 2px;
+  font-size: 11.5px;
+  color: #64748b;
+  margin-top: 0;
 }
 
 .cert-modal-datas {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 4px;
+  margin-top: 4px;
 }
 
 .cert-data-chip {

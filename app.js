@@ -1546,42 +1546,21 @@
       ? `<span class="badge-pill" style="background:${escapeHtml(item.badgeCor || "#1e40af")};color:${escapeHtml(item.badgeCorTexto || "#fff")};">${escapeHtml(item.badgeLabel)}</span>`
       : "";
 
-    const destEl = document.getElementById("txtDetailDestinatario");
-    if (destEl) {
-      const nomeBase = item.destinatario || "Não informado";
-      const termoLbl = formatarRotuloTermoPartePwa(item.termoParte);
-      if (termoLbl) {
-        destEl.innerHTML = `${escapeHtml(nomeBase)} <span class="cert-modal-termo-pill">${escapeHtml(termoLbl)}</span>`;
-      } else {
-        destEl.textContent = nomeBase;
-      }
-    }
-
+    document.getElementById("txtDetailDestinatario").textContent = item.destinatario || "Não informado";
     const docEl = document.getElementById("txtDetailDocumento");
     const temDoc = renderizarDocumentoComFantasia(docEl, item);
     docEl.classList.toggle("hidden", !temDoc);
 
-    document.getElementById("txtDetailProcesso").textContent = item.numeroProcesso
-      ? `Proc: ${item.numeroProcesso}`
-      : "Proc: Não informado";
-
-    const rowDetailDatas = document.getElementById("rowDetailDatas");
-    if (rowDetailDatas) {
-      const reg = findDiligenciaForMandado(state.diligencias, item);
-      const tentativas = Array.isArray(reg?.tentativas) && reg.tentativas.length > 0
-        ? reg.tentativas
-        : (reg?.dataHoraDiligencia ? [reg] : []);
-      rowDetailDatas.innerHTML = "";
-      for (const t of tentativas) {
-        const p = formatarDataBrPwa(t?.dataHoraDiligencia);
-        if (!p || !p.data) continue;
-        const chip = document.createElement("span");
-        chip.className = "cert-data-chip detail-data-chip";
-        chip.innerHTML = `<span>💼 ${escapeHtml(p.data)}</span>${p.hora ? `<span class="detail-data-hora">${escapeHtml(p.hora)}</span>` : ""}`;
-        rowDetailDatas.appendChild(chip);
-      }
-      rowDetailDatas.classList.toggle("hidden", rowDetailDatas.children.length === 0);
+    const termoEl = document.getElementById("txtDetailTermoParte");
+    if (termoEl) {
+      const termoLbl = formatarRotuloTermoPartePwa(item.termoParte);
+      termoEl.textContent = termoLbl;
+      termoEl.classList.toggle("hidden", !termoLbl);
     }
+
+    document.getElementById("txtDetailProcesso").textContent = item.numeroProcesso
+      ? `Processo: ${item.numeroProcesso}`
+      : "Processo: Não informado";
 
     const endAtual = document.getElementById("inputDetailEndereco").value.trim();
     autoAjustarAlturaEnderecoDetail();
@@ -2401,21 +2380,32 @@
     _ultimoModeloCertPwa = null;
     _ultimaSelecaoCertPwa = null;
     const modal = document.getElementById("modalCertidaoEditor");
+    const badgeCertSlot = document.getElementById("slotCertModalBadge");
     const destEl = document.getElementById("txtCertModalDest");
+    const docCertEl = document.getElementById("txtCertModalDoc");
+    const termoCertEl = document.getElementById("txtCertModalTermo");
     const procEl = document.getElementById("txtCertModalProc");
     const editor = document.getElementById("editorCertidaoPwa");
     if (!modal || !editor) return;
 
-    if (destEl) {
-      const nomeBase = String(item?.destinatario || "Destinatário").trim();
-      const termoEdit = formatarRotuloTermoPartePwa(item?.termoParte);
-      if (termoEdit) {
-        destEl.innerHTML = `${escapeHtml(nomeBase)} <span class="cert-modal-termo-pill">${escapeHtml(termoEdit)}</span>`;
-      } else {
-        destEl.textContent = nomeBase;
-      }
+    if (badgeCertSlot) {
+      badgeCertSlot.innerHTML = item?.badgeLabel
+        ? `<span class="badge-pill" style="background:${escapeHtml(item.badgeCor || "#1e40af")};color:${escapeHtml(item.badgeCorTexto || "#fff")};">${escapeHtml(item.badgeLabel)}</span>`
+        : "";
     }
-    if (procEl) procEl.textContent = `Proc: ${item?.numeroProcesso || "Não informado"}`;
+    if (destEl) {
+      destEl.textContent = String(item?.destinatario || "Destinatário").trim();
+    }
+    if (docCertEl) {
+      const temDocCert = renderizarDocumentoComFantasia(docCertEl, item);
+      docCertEl.classList.toggle("hidden", !temDocCert);
+    }
+    if (termoCertEl) {
+      const termoEdit = formatarRotuloTermoPartePwa(item?.termoParte);
+      termoCertEl.textContent = termoEdit;
+      termoCertEl.classList.toggle("hidden", !termoEdit);
+    }
+    if (procEl) procEl.textContent = `Processo: ${item?.numeroProcesso || "Não informado"}`;
 
     const key = getStableKey(item) || getProcessDestKey(item);
     const certObj = (key && state.certidoesApp[key]) || null;
