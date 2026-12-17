@@ -2159,15 +2159,18 @@
     const docDig = String(item?.documento || "").replace(/\D/g, "");
     const ehPj = docDig.length > 11 || /\b(LTDA|S\.?A\.?|EIRELI|ME|EPP|MEI|CIA|SOCIEDADE|CONDOMINIO|ASSOCIACAO)\b/i.test(String(item?.destinatario || ""));
 
-    const linhasRel = tentativas.map((t, idx) => {
-      const p = t?.dataHoraDiligencia ? formatarDataBrPwa(t.dataHoraDiligencia) : { data: hojeBr, hora: "" };
-      const oculta = _horasOcultasCertPwa.has(idx);
-      const dtStr = (p.hora && !oculta) ? `${p.data}, às ${p.hora}` : p.data;
-      const resT = String(t?.resultado || resultado || "").toLowerCase();
-      const resCap = resT === "positiva" ? "Positiva" : (resT === "negativa" ? "Negativa" : "Diligência");
-      return `<p>${escapeHtml(dtStr)}: ${escapeHtml(resCap)}</p>`;
-    }).join("");
-    const blocoRelatorioHtml = linhasRel ? `<p><br></p><p><strong>Relatório de diligências:</strong></p>${linhasRel}` : "";
+    let blocoRelatorioHtml = "";
+    if (tentativas.length > 1) {
+      const linhasRel = tentativas.map((t, idx) => {
+        const p = t?.dataHoraDiligencia ? formatarDataBrPwa(t.dataHoraDiligencia) : { data: hojeBr, hora: "" };
+        const oculta = _horasOcultasCertPwa.has(idx);
+        const dtStr = (p.hora && !oculta) ? `${p.data}, às ${p.hora}` : p.data;
+        const resT = String(t?.resultado || resultado || "").toLowerCase();
+        const resCap = resT === "positiva" ? "Positiva" : (resT === "negativa" ? "Negativa" : "Diligência");
+        return `<p>${escapeHtml(dtStr)}: ${escapeHtml(resCap)}</p>`;
+      }).join("");
+      blocoRelatorioHtml = `<p><br></p><p><strong>Relatório de diligências:</strong></p>${linhasRel}`;
+    }
 
     if (tipoAto === "penhora") {
       if (resultado === "negativa") {
