@@ -761,6 +761,7 @@ body {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 14px;
   line-height: 1.55;
+  text-align: justify;
   color: #0f172a;
   outline: none;
 }
