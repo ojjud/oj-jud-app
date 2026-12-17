@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=56" />
+  <link rel="stylesheet" href="styles.css?v=57" />
 </head>
 
 <body>
@@ -128,26 +128,29 @@
         <div class="topbar-titles">
           <div class="topbar-title">Registrar Diligência</div>
         </div>
+        <div class="topbar-actions">
+          <button type="button" id="btnDetailOpenCalendario" class="icon-btn" title="Calendário de diligências" aria-label="Calendário de diligências">📅</button>
+        </div>
       </header>
       <main class="page-body detail-stack">
-        <div class="detail-card-head" style="display:flex;flex-direction:column;gap:4px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
+        <div class="detail-card-head">
           <div id="slotDetailBadge"></div>
-          <div id="txtDetailDestinatario" class="meta-value-name" style="margin-top:2px;">—</div>
+          <div id="txtDetailDestinatario" class="meta-value-name">—</div>
           <div id="txtDetailDocumento" class="meta-value-doc hidden"></div>
           <div id="txtDetailTermoParte" class="mandado-termo-parte hidden"></div>
-          <div id="txtDetailProcesso" class="mandado-proc" style="margin-top:2px;">—</div>
+          <div id="txtDetailProcesso" class="mandado-proc">—</div>
         </div>
 
         <label class="field-label">
           <span>Endereço</span>
-          <textarea id="inputDetailEndereco" rows="3"></textarea>
+          <textarea id="inputDetailEndereco" rows="2"></textarea>
         </label>
 
         <div class="row-gap">
-          <button type="button" id="btnCaptureGps" class="btn btn-outline" style="flex:1;">
+          <button type="button" id="btnCaptureGps" class="btn btn-outline btn-detail-compact" style="flex:1;">
             📍 Localização GPS
           </button>
-          <button type="button" id="btnRestoreEndereco" class="btn btn-outline hidden">
+          <button type="button" id="btnRestoreEndereco" class="btn btn-outline btn-detail-compact hidden">
             ↩ Restaurar
           </button>
         </div>
@@ -189,7 +192,7 @@
         <p id="detailError" class="msg-error hidden"></p>
         <p id="detailSuccess" class="msg-success hidden"></p>
 
-        <button type="button" id="btnSaveDiligencia" class="btn btn-primary btn-full btn-lg">
+        <button type="button" id="btnSaveDiligencia" class="btn btn-primary btn-full btn-detail-save">
           Registrar Diligência
         </button>
 
@@ -378,7 +381,7 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=56"></script>
+  <script src="app.js?v=57"></script>
 </body>
 
 </html>

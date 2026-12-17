@@ -2757,14 +2757,16 @@
   function vincularEventosCalendarioPwa() {
     const modal = document.getElementById("modalCalendario");
     if (!modal) return;
-    document.getElementById("btnOpenCalendario")?.addEventListener("click", () => {
+    const abrirModalCalPwa = () => {
       const hoje = new Date();
       _calMesAtualPwa = hoje.getMonth();
       _calAnoAtualPwa = hoje.getFullYear();
       _calDiaSelecionadoPwa = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
       renderizarCalendarioPwa();
       modal.classList.remove("hidden");
-    });
+    };
+    document.getElementById("btnOpenCalendario")?.addEventListener("click", abrirModalCalPwa);
+    document.getElementById("btnDetailOpenCalendario")?.addEventListener("click", abrirModalCalPwa);
     document.getElementById("btnCloseCalendario")?.addEventListener("click", () => {
       modal.classList.add("hidden");
     });
