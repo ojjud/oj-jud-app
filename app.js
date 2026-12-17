@@ -983,10 +983,11 @@
         }
       }
       state.mandados = lista;
-      state.atualizadoEm = String(payload?.atualizadoEm || new Date().toISOString());
+      const agoraSync = new Date();
+      state.atualizadoEm = agoraSync.toISOString();
       writeJson(STORAGE_KEYS.mandados, { ...payload, atualizadoEm: state.atualizadoEm });
       if (statusEl) {
-        const horaSync = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        const horaSync = agoraSync.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
         statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s) • ${horaSync}`;
       }
       renderMandadosView();
@@ -2561,7 +2562,8 @@
     const yy = String(d.getFullYear()).slice(-2);
     const hh = String(d.getHours()).padStart(2, "0");
     const min = String(d.getMinutes()).padStart(2, "0");
-    return `↻ em ${dd}/${mm}/${yy}, às ${hh}h${min}`;
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    return `↻ em ${dd}/${mm}/${yy}, às ${hh}:${min}:${ss}`;
   }
 
   let _calMesAtualPwa = new Date().getMonth();
