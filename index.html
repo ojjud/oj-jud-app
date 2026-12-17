@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="styles.css?v=39" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -282,6 +282,7 @@
       <div class="cert-modal-header">
         <div id="txtCertModalDest" class="cert-modal-dest">—</div>
         <div id="txtCertModalProc" class="cert-modal-proc">—</div>
+        <div id="rowCertModalDatas" class="cert-modal-datas hidden"></div>
       </div>
 
       <div class="cert-toolbar">
@@ -311,8 +312,6 @@
         <div id="gridCertidaoAtalhos" class="cert-modelos-grid"></div>
       </div>
 
-      <p id="txtCertVarsHint" class="cert-vars-hint hidden">ℹ️ Variáveis em <span class="cert-var-pendente">vermelho</span> serão preenchidas automaticamente na extensão do navegador caso não sejam alteradas no celular.</p>
-
       <div class="row-end" style="margin-top:10px;gap:8px;">
         <button type="button" id="btnCloseCertEditor" class="btn btn-text">Fechar</button>
         <button type="button" id="btnSaveCertEditor" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Salvar Certidão</button>
@@ -321,6 +320,6 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=38"></script>
+  <script src="app.js?v=39"></script>
 </body>
 </html>

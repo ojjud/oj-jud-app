@@ -1926,6 +1926,8 @@
   ];
 
   let _editingCertItem = null;
+  let _horasOcultasCertPwa = new Set();
+  let _ultimoModeloCertPwa = null; // null = sistema, objeto = modelo usuário
 
   async function salvarPreferenciaCertidaoApp(item, campos = {}) {
     if (!item) return;
@@ -2057,10 +2059,13 @@
       : (reg?.dataHoraDiligencia ? [reg] : []);
     const ult = tentativas[tentativas.length - 1] || reg || null;
     const parUlt = ult?.dataHoraDiligencia ? formatarDataBrPwa(ult.dataHoraDiligencia) : null;
+    const ultOculta = parUlt && _horasOcultasCertPwa.has(tentativas.length - 1);
     const todasDatas = tentativas
-      .map(t => {
+      .map((t, idx) => {
         const p = formatarDataBrPwa(t?.dataHoraDiligencia);
-        return typeof p === "object" ? (p.hora ? `${p.data} (${p.hora})` : p.data) : p;
+        if (typeof p !== "object") return p;
+        const oculta = _horasOcultasCertPwa.has(idx);
+        return (p.hora && !oculta) ? `${p.data} (${p.hora})` : p.data;
       })
       .filter(Boolean)
       .join(", ");
@@ -2069,23 +2074,23 @@
     const endRaw = String(reg?.enderecoAtualizado || item?.endereco || "").trim();
     const end = formatarEnderecoCertidaoPwa(endRaw);
     const proc = String(item?.numeroProcesso || "").trim();
-    const naPessoa = String(reg?.naPessoaDe || "").trim();
+    const naPessoa = String(reg?.naPessoaDe || ult?.naPessoaDe || "").trim();
     const verbo = obterVerboAtoPwa(item?.badgeLabel);
-    const anotacoes = String(reg?.anotacoes || "").trim();
+    const anotacoes = String(reg?.anotacoes || ult?.anotacoes || "").trim();
 
     const subs = [
       [/\[DATA DE HOJE\]/gi, hojeBr],
-      [/\[DATA [ÚU]LTIMA DILIG[ÊE]NCIA\]/gi, parUlt ? `no dia ${parUlt.data}${parUlt.hora ? `, às ${parUlt.hora}` : ""}` : "[DATA ÚLTIMA DILIGÊNCIA]"],
+      [/\[DATA [ÚU]LTIMA DILIG[ÊE]NCIA\]/gi, parUlt ? `no dia ${parUlt.data}${(parUlt.hora && !ultOculta) ? `, às ${parUlt.hora}` : ""}` : "[DATA ÚLTIMA DILIGÊNCIA]"],
       [/\[TODAS DATAS DILIG[ÊE]NCIAS\]/gi, todasDatas || "[TODAS DATAS DILIGÊNCIAS]"],
-      [/\[HORA\]/gi, parUlt?.hora || "[HORA]"],
+      [/\[HORA\]/gi, (parUlt?.hora && !ultOculta) ? parUlt.hora : ""],
       [/\[ENDERE[ÇC]O DO DESTINAT[ÁA]RIO\]/gi, end || "[ENDEREÇO DO DESTINATÁRIO]"],
       [/\[ENDERE[ÇC]O\]/gi, end || "[ENDEREÇO]"],
       [/\[DESTINAT[ÁA]RIO\]/gi, dest || "[DESTINATÁRIO]"],
       [/\[PROCESSO\]/gi, proc || "[PROCESSO]"],
-      [/\[NA PESSOA DE\]/gi, naPessoa || "[NA PESSOA DE]"],
+      [/\[NA PESSOA DE\]|\[NA_PESSOA_DE\]/gi, naPessoa || "responsável no local"],
       [/\[VERBO_ATO\]/gi, verbo],
       [/\[TERMO_PARTE\]|\[TERMO PARTE\]|\[PAPEL\]|\[POLO\]/gi, String(item?.termoParte || "").trim() || "[TERMO_PARTE]"],
-      [/\[ANOTACOES\]|\[ANOTA[ÇC][ÕO]ES\]/gi, anotacoes || "[ANOTAÇÕES]"]
+      [/\[ANOTACOES\]|\[ANOTA[ÇC][ÕO]ES\]/gi, anotacoes || ""]
     ];
     for (const [rx, val] of subs) {
       txt = txt.replace(rx, val);
@@ -2106,8 +2111,13 @@
     const end = endFmt ? escapeHtml(endFmt) : `<span class="cert-var-pendente">[ENDEREÇO DO DESTINATÁRIO]</span>`;
     const hoje = new Date();
     const hojeBr = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
-    const dtObj = reg?.dataHoraDiligencia ? formatarDataBrPwa(reg.dataHoraDiligencia) : { data: hojeBr, hora: "" };
-    const trechoHora = dtObj.hora ? `, às ${escapeHtml(dtObj.hora)}` : "";
+    const tentativas = Array.isArray(reg?.tentativas) && reg.tentativas.length > 0
+      ? reg.tentativas
+      : (reg?.dataHoraDiligencia ? [reg] : []);
+    const ult = tentativas[tentativas.length - 1] || reg || null;
+    const dtObj = ult?.dataHoraDiligencia ? formatarDataBrPwa(ult.dataHoraDiligencia) : { data: hojeBr, hora: "" };
+    const ultOculta = tentativas.length > 0 ? _horasOcultasCertPwa.has(tentativas.length - 1) : false;
+    const trechoHora = (dtObj.hora && !ultOculta) ? `, às ${escapeHtml(dtObj.hora)}` : "";
     const verbo = obterVerboAtoPwa(item?.badgeLabel);
     const resultado = String(reg?.resultado || "").toLowerCase();
 
@@ -2117,12 +2127,12 @@
       : `<span class="cert-var-pendente">[TERMO_PARTE]</span>`;
 
     if (resultado === "negativa") {
-      const obs = String(reg?.anotacoes || "").trim();
+      const obs = String(reg?.anotacoes || ult?.anotacoes || "").trim();
       const trechoObs = obs ? ` ${escapeHtml(obs)}` : " não logrando êxito em localizar o(a) destinatário(a) no local.";
       return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, para cumprimento do mandado em face de ${termoParteHtml} <strong>${destComFant}</strong>, onde${trechoObs}</p><p>Diante do exposto, devolvo o presente mandado para os devidos fins.</p>`;
     }
 
-    const naPessoa = String(reg?.naPessoaDe || "").trim();
+    const naPessoa = String(reg?.naPessoaDe || ult?.naPessoaDe || "").trim();
     const trechoPessoa = naPessoa
       ? `, na pessoa de <strong>${escapeHtml(naPessoa)}</strong>, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo.`
       : `, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo.`;
@@ -2150,11 +2160,11 @@
       btn.textContent = mod.nome;
       btn.addEventListener("click", () => {
         if (!_editingCertItem) return;
+        _ultimoModeloCertPwa = mod;
         const editor = document.getElementById("editorCertidaoPwa");
         const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
         if (editor) {
           editor.innerHTML = processarVariaveisModeloPwa(mod.texto, _editingCertItem, reg);
-          atualizarVisibilidadeAvisoVariaveisCertPwa();
         }
       });
       grid.appendChild(btn);
@@ -2168,16 +2178,60 @@
     return s ? (s.charAt(0).toUpperCase() + s.slice(1)) : "";
   }
 
-  function atualizarVisibilidadeAvisoVariaveisCertPwa() {
-    const editor = document.getElementById("editorCertidaoPwa");
-    const hint = document.getElementById("txtCertVarsHint");
-    if (!editor || !hint) return;
-    const temPendente = Boolean(editor.querySelector(".cert-var-pendente"));
-    hint.classList.toggle("hidden", !temPendente);
+  function renderizarDatasDiligenciasModalCert(item, reg) {
+    const row = document.getElementById("rowCertModalDatas");
+    if (!row) return;
+    const tentativas = Array.isArray(reg?.tentativas) && reg.tentativas.length > 0
+      ? reg.tentativas
+      : (reg?.dataHoraDiligencia ? [reg] : []);
+    row.innerHTML = "";
+    if (tentativas.length === 0) {
+      row.classList.add("hidden");
+      return;
+    }
+    row.classList.remove("hidden");
+    tentativas.forEach((t, idx) => {
+      const p = formatarDataBrPwa(t?.dataHoraDiligencia);
+      if (!p || !p.data) return;
+      const chip = document.createElement("span");
+      chip.className = "cert-data-chip";
+      const spData = document.createElement("span");
+      spData.textContent = `📅 ${p.data}`;
+      chip.appendChild(spData);
+
+      if (p.hora) {
+        const oculta = _horasOcultasCertPwa.has(idx);
+        const btnHora = document.createElement("button");
+        btnHora.type = "button";
+        btnHora.className = `cert-hora-btn${oculta ? " oculta" : ""}`;
+        btnHora.title = oculta ? "Clique para incluir a hora na certidão" : "Clique para remover a hora da certidão";
+        btnHora.textContent = p.hora;
+        btnHora.addEventListener("click", () => {
+          if (_horasOcultasCertPwa.has(idx)) {
+            _horasOcultasCertPwa.delete(idx);
+          } else {
+            _horasOcultasCertPwa.add(idx);
+          }
+          renderizarDatasDiligenciasModalCert(item, reg);
+          const editor = document.getElementById("editorCertidaoPwa");
+          if (editor) {
+            if (_ultimoModeloCertPwa) {
+              editor.innerHTML = processarVariaveisModeloPwa(_ultimoModeloCertPwa.texto, item, reg);
+            } else {
+              editor.innerHTML = gerarCertidaoModeloSistemaPwa(item, reg);
+            }
+          }
+        });
+        chip.appendChild(btnHora);
+      }
+      row.appendChild(chip);
+    });
   }
 
   function abrirEditorCertidaoPwa(item) {
     _editingCertItem = item;
+    _horasOcultasCertPwa = new Set();
+    _ultimoModeloCertPwa = null;
     const modal = document.getElementById("modalCertidaoEditor");
     const destEl = document.getElementById("txtCertModalDest");
     const procEl = document.getElementById("txtCertModalProc");
@@ -2198,6 +2252,7 @@
     const key = getStableKey(item) || getProcessDestKey(item);
     const certObj = (key && state.certidoesApp[key]) || null;
     const reg = findDiligenciaForMandado(state.diligencias, item);
+    renderizarDatasDiligenciasModalCert(item, reg);
     if (certObj?.certidaoHtml && String(certObj.certidaoHtml).trim()) {
       editor.innerHTML = certObj.certidaoHtml;
     } else {
@@ -2205,7 +2260,6 @@
     }
 
     renderizarAtalhosModelosCertidaoPwa("");
-    atualizarVisibilidadeAvisoVariaveisCertPwa();
     modal.classList.remove("hidden");
   }
 
@@ -2322,16 +2376,12 @@
 
     document.getElementById("btnCertModeloSistema")?.addEventListener("click", () => {
       if (!_editingCertItem) return;
+      _ultimoModeloCertPwa = null;
       const editor = document.getElementById("editorCertidaoPwa");
       const reg = findDiligenciaForMandado(state.diligencias, _editingCertItem);
       if (editor) {
         editor.innerHTML = gerarCertidaoModeloSistemaPwa(_editingCertItem, reg);
-        atualizarVisibilidadeAvisoVariaveisCertPwa();
       }
-    });
-
-    document.getElementById("editorCertidaoPwa")?.addEventListener("input", () => {
-      atualizarVisibilidadeAvisoVariaveisCertPwa();
     });
 
     document.getElementById("btnCloseCertEditor")?.addEventListener("click", () => {
