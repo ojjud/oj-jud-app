@@ -1546,21 +1546,42 @@
       ? `<span class="badge-pill" style="background:${escapeHtml(item.badgeCor || "#1e40af")};color:${escapeHtml(item.badgeCorTexto || "#fff")};">${escapeHtml(item.badgeLabel)}</span>`
       : "";
 
-    document.getElementById("txtDetailDestinatario").textContent = item.destinatario || "Não informado";
+    const destEl = document.getElementById("txtDetailDestinatario");
+    if (destEl) {
+      const nomeBase = item.destinatario || "Não informado";
+      const termoLbl = formatarRotuloTermoPartePwa(item.termoParte);
+      if (termoLbl) {
+        destEl.innerHTML = `${escapeHtml(nomeBase)} <span class="cert-modal-termo-pill">${escapeHtml(termoLbl)}</span>`;
+      } else {
+        destEl.textContent = nomeBase;
+      }
+    }
+
     const docEl = document.getElementById("txtDetailDocumento");
     const temDoc = renderizarDocumentoComFantasia(docEl, item);
     docEl.classList.toggle("hidden", !temDoc);
 
-    const termoEl = document.getElementById("txtDetailTermoParte");
-    if (termoEl) {
-      const termoLbl = formatarRotuloTermoPartePwa(item.termoParte);
-      termoEl.textContent = termoLbl;
-      termoEl.classList.toggle("hidden", !termoLbl);
-    }
-
     document.getElementById("txtDetailProcesso").textContent = item.numeroProcesso
-      ? `Processo: ${item.numeroProcesso}`
-      : "Processo: Não informado";
+      ? `Proc: ${item.numeroProcesso}`
+      : "Proc: Não informado";
+
+    const rowDetailDatas = document.getElementById("rowDetailDatas");
+    if (rowDetailDatas) {
+      const reg = findDiligenciaForMandado(state.diligencias, item);
+      const tentativas = Array.isArray(reg?.tentativas) && reg.tentativas.length > 0
+        ? reg.tentativas
+        : (reg?.dataHoraDiligencia ? [reg] : []);
+      rowDetailDatas.innerHTML = "";
+      for (const t of tentativas) {
+        const p = formatarDataBrPwa(t?.dataHoraDiligencia);
+        if (!p || !p.data) continue;
+        const chip = document.createElement("span");
+        chip.className = "cert-data-chip detail-data-chip";
+        chip.innerHTML = `<span>💼 ${escapeHtml(p.data)}</span>${p.hora ? `<span class="detail-data-hora">${escapeHtml(p.hora)}</span>` : ""}`;
+        rowDetailDatas.appendChild(chip);
+      }
+      rowDetailDatas.classList.toggle("hidden", rowDetailDatas.children.length === 0);
+    }
 
     const endAtual = document.getElementById("inputDetailEndereco").value.trim();
     autoAjustarAlturaEnderecoDetail();
