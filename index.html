@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=48" />
+  <link rel="stylesheet" href="styles.css?v=49" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -74,12 +74,11 @@
     <section id="viewMandados" class="view hidden">
       <header class="topbar">
         <div class="topbar-titles">
-          <div class="topbar-title">Mandados</div>
+          <div class="topbar-title">Meus Mandados</div>
           <div id="txtMandadosFolder" class="topbar-sub">Sincronização • 🔒 E2EE</div>
         </div>
         <div class="topbar-actions">
           <button type="button" id="btnSyncMandados" class="icon-btn" title="Atualizar" aria-label="Atualizar">↻</button>
-          <button type="button" id="btnChangeFolder" class="icon-btn" title="Chave E2EE" aria-label="Chave E2EE">🔐</button>
           <button type="button" id="btnOpenCalendario" class="icon-btn" title="Calendário de diligências" aria-label="Calendário de diligências">📅</button>
           <button type="button" id="btnOpenProfile" class="icon-btn" title="Perfil do usuário" aria-label="Perfil do usuário">👤</button>
         </div>
@@ -207,6 +206,7 @@
         <p id="txtProfileEmail" class="modal-sub">—</p>
         <hr class="divider" />
         <p id="txtProfileFolder" class="modal-folder">Sincronização: 🔒 E2EE (AES-256-GCM)</p>
+        <button type="button" id="btnChangeFolder" class="btn btn-outline" style="width:100%;margin-bottom:10px;">🔐 Chave E2EE</button>
         <div class="modal-actions">
           <button type="button" id="btnCloseProfile" class="btn btn-text">Fechar</button>
           <button type="button" id="btnLogout" class="btn btn-danger">Sair da conta</button>
@@ -351,6 +351,6 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=48"></script>
+  <script src="app.js?v=49"></script>
 </body>
 </html>
