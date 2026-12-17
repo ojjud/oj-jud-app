@@ -18,7 +18,8 @@
     sortBy: "ojjud_pwa_sort_by",
     includeCoords: "ojjud_pwa_include_coords",
     modelosCertidao: "ojjud_pwa_modelos_certidao_v1",
-    certidoesApp: "ojjud_pwa_certidoes_app_v1"
+    certidoesApp: "ojjud_pwa_certidoes_app_v1",
+    relatorioDiligencias: "ojjud_pwa_relatorio_dil_v1"
   };
 
   // =========================================================================
@@ -63,6 +64,8 @@
     tiposEditados: readJson(STORAGE_KEYS.tiposEditados, {}) || {},
     modelosCertidao: readJson(STORAGE_KEYS.modelosCertidao, []) || [],
     certidoesApp: readJson(STORAGE_KEYS.certidoesApp, {}) || {},
+    relatorioDiligencias: readJson(STORAGE_KEYS.relatorioDiligencias, []) || [],
+    atualizadoEm: (readJson(STORAGE_KEYS.mandados, {}) || {}).atualizadoEm || "",
     sortBy: localStorage.getItem(STORAGE_KEYS.sortBy) || "prazo",
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
     selectedMandado: null,
@@ -962,6 +965,10 @@
         state.modelosCertidao = payload.modelosCertidao;
         writeJson(STORAGE_KEYS.modelosCertidao, state.modelosCertidao);
       }
+      if (Array.isArray(payload?.relatorioDiligenciasResumo)) {
+        state.relatorioDiligencias = payload.relatorioDiligenciasResumo;
+        writeJson(STORAGE_KEYS.relatorioDiligencias, state.relatorioDiligencias);
+      }
       for (const m of lista) {
         const key = getStableKey(m);
         const locTipo = (key && state.tiposEditados[key]) || null;
@@ -976,7 +983,8 @@
         }
       }
       state.mandados = lista;
-      writeJson(STORAGE_KEYS.mandados, payload);
+      state.atualizadoEm = String(payload?.atualizadoEm || new Date().toISOString());
+      writeJson(STORAGE_KEYS.mandados, { ...payload, atualizadoEm: state.atualizadoEm });
       if (statusEl) {
         const horaSync = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
         statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s) • ${horaSync}`;
@@ -1002,7 +1010,7 @@
   }
 
   function renderMandadosView() {
-    document.getElementById("txtMandadosFolder").textContent = "Sincronização • 🔒 E2EE";
+    document.getElementById("txtMandadosFolder").textContent = formatarSubtituloSyncPwa(state.atualizadoEm);
     const statusEl = document.getElementById("txtMandadosStatus");
     if (!statusEl.textContent) {
       statusEl.textContent = `${state.mandados.length} mandado(s) sincronizado(s).`;
@@ -2540,9 +2548,221 @@
       const editor = document.getElementById("editorCertidaoPwa");
       const html = String(editor?.innerHTML || "").trim();
       fecharModalCertidaoLimpo(false);
-      await salvarPreferenciaCertidaoApp(_editingCertItem, { certidaoHtml: html });
+      await salvarPreferenciaCertidaoApp(_editingCertItem, { certidaoHtml: html, certificarAutoPje: true });
       renderMandadosView();
       showToast("Certidão salva e sincronizada!");
+    });
+  }
+
+  function formatarSubtituloSyncPwa(isoStr) {
+    if (!isoStr) return "Sincronização • 🔒 E2EE";
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return "Sincronização • 🔒 E2EE";
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yy = String(d.getFullYear()).slice(-2);
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    return `Sincronizado em ${dd}/${mm}/${yy}, às ${hh}h${min}`;
+  }
+
+  let _calMesAtualPwa = new Date().getMonth();
+  let _calAnoAtualPwa = new Date().getFullYear();
+  let _calDiaSelecionadoPwa = "";
+
+  function normalizarChaveDataCalPwa(dataStr) {
+    const s = String(dataStr || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    return "";
+  }
+
+  function obterMapaAtosCalendarioPwa() {
+    const mapa = new Map();
+    const vistos = new Set();
+    const registrar = (isoDate, hora, resultado, destinatario, processo) => {
+      if (!isoDate) return;
+      const resNorm = String(resultado || "").trim() || "Diligência";
+      const horaNorm = String(hora || "").trim();
+      const destNorm = String(destinatario || "").trim();
+      const procNorm = String(processo || "").trim();
+      const dedupKey = `${isoDate}|${horaNorm}|${destNorm.toUpperCase()}|${procNorm}`;
+      if (vistos.has(dedupKey)) return;
+      vistos.add(dedupKey);
+      if (!mapa.has(isoDate)) {
+        mapa.set(isoDate, { atos: [], temPositiva: false });
+      }
+      const entry = mapa.get(isoDate);
+      if (/positiv/i.test(resNorm)) entry.temPositiva = true;
+      entry.atos.push({ hora: horaNorm, resultado: resNorm, destinatario: destNorm, processo: procNorm });
+    };
+
+    for (const item of (state.relatorioDiligencias || [])) {
+      const iso = normalizarChaveDataCalPwa(item?.data);
+      registrar(iso, item?.hora || item?.horario, item?.resultado, item?.destinatario, item?.processo);
+    }
+
+    const mandadosByKey = new Map();
+    for (const m of (state.mandados || [])) {
+      const k = getStableKey(m);
+      if (k) mandadosByKey.set(k, m);
+    }
+    for (const [key, reg] of Object.entries(state.diligencias || {})) {
+      const m = mandadosByKey.get(key) || {};
+      const dest = reg?.destinatario || m?.destinatario || "";
+      const proc = reg?.numeroProcesso || m?.numeroProcesso || "";
+      const tentativas = Array.isArray(reg?.tentativas) ? reg.tentativas : [];
+      for (const t of tentativas) {
+        const iso = normalizarChaveDataCalPwa(t?.data);
+        registrar(iso, t?.hora, t?.resultado, dest, proc);
+      }
+    }
+
+    return mapa;
+  }
+
+  function renderizarDetalhesDiaCalendarioPwa(isoDate, mapa, feriados) {
+    const box = document.getElementById("listaDiaCalendarioPwa");
+    if (!box) return;
+    if (!isoDate) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    const [y, m, d] = isoDate.split("-");
+    const dataBr = `${d}/${m}/${y}`;
+    const feriado = feriados[isoDate] || "";
+    const info = mapa.get(isoDate);
+    if (!feriado && (!info || info.atos.length === 0)) {
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="cal-day-acts-title">${dataBr}</div><div class="cal-day-acts-empty">Nenhuma diligência registrada nesta data.</div>`;
+      return;
+    }
+    let html = `<div class="cal-day-acts-title">${dataBr}${feriado ? ` • 🚩 ${escapeHtml(feriado)}` : ""}</div>`;
+    if (info && info.atos.length > 0) {
+      html += info.atos.map((a) => {
+        const isPos = /positiv/i.test(a.resultado);
+        const badgeCls = isPos ? "pos" : (/negativ/i.test(a.resultado) ? "neg" : "neu");
+        return `<div class="cal-day-act-item">
+          <div class="cal-day-act-top">
+            <span class="cal-day-act-res ${badgeCls}">${escapeHtml(a.resultado)}</span>
+            ${a.hora ? `<span class="cal-day-act-hora">${escapeHtml(a.hora)}</span>` : ""}
+          </div>
+          ${a.destinatario ? `<div class="cal-day-act-dest">${escapeHtml(a.destinatario)}</div>` : ""}
+          ${a.processo ? `<div class="cal-day-act-proc">${escapeHtml(a.processo)}</div>` : ""}
+        </div>`;
+      }).join("");
+    }
+    box.innerHTML = html;
+    box.classList.remove("hidden");
+  }
+
+  function renderizarCalendarioPwa() {
+    const grid = document.getElementById("gridCalendarioPwa");
+    const titulo = document.getElementById("txtCalMesTitulo");
+    if (!grid || !titulo) return;
+
+    const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    titulo.textContent = `📅 ${meses[_calMesAtualPwa]} de ${_calAnoAtualPwa}`;
+
+    const mapa = obterMapaAtosCalendarioPwa();
+    const feriados = (state.calConfig && typeof state.calConfig.feriados === "object" && state.calConfig.feriados) || {};
+    const hoje = new Date();
+    const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+
+    const primeiroDiaSemana = new Date(_calAnoAtualPwa, _calMesAtualPwa, 1).getDay();
+    const diasNoMes = new Date(_calAnoAtualPwa, _calMesAtualPwa + 1, 0).getDate();
+    const diasMesAnterior = new Date(_calAnoAtualPwa, _calMesAtualPwa, 0).getDate();
+
+    const celulas = [];
+    for (let i = primeiroDiaSemana - 1; i >= 0; i--) {
+      celulas.push(`<div class="cal-day outro-mes"><span>${diasMesAnterior - i}</span></div>`);
+    }
+
+    for (let dia = 1; dia <= diasNoMes; dia++) {
+      const iso = `${_calAnoAtualPwa}-${String(_calMesAtualPwa + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+      const info = mapa.get(iso);
+      const feriado = feriados[iso] || "";
+      const classes = ["cal-day"];
+      if (info && info.atos.length > 0) {
+        classes.push(info.temPositiva ? "positiva" : "negativa");
+      } else if (feriado) {
+        classes.push("feriado");
+      }
+      if (iso === hojeIso) classes.push("hoje");
+      if (iso === _calDiaSelecionadoPwa) classes.push("selecionado");
+
+      let pill = "";
+      if (info && info.atos.length > 0) {
+        pill = `<span class="cal-day-pill">${info.atos.length} ${info.atos.length === 1 ? "ato" : "atos"}</span>`;
+      } else if (feriado) {
+        pill = `<span class="cal-day-pill fer">🚩 ${escapeHtml(feriado.slice(0, 6))}</span>`;
+      }
+      celulas.push(`<button type="button" class="${classes.join(" ")}" data-cal-date="${iso}"><span>${dia}</span>${pill}</button>`);
+    }
+
+    const totalCelulas = Math.ceil(celulas.length / 7) * 7;
+    let proxDia = 1;
+    while (celulas.length < totalCelulas) {
+      celulas.push(`<div class="cal-day outro-mes"><span>${proxDia++}</span></div>`);
+    }
+
+    grid.innerHTML = celulas.join("");
+    grid.querySelectorAll("[data-cal-date]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const iso = btn.getAttribute("data-cal-date") || "";
+        _calDiaSelecionadoPwa = _calDiaSelecionadoPwa === iso ? "" : iso;
+        renderizarCalendarioPwa();
+      });
+    });
+
+    renderizarDetalhesDiaCalendarioPwa(_calDiaSelecionadoPwa, mapa, feriados);
+  }
+
+  function vincularEventosCalendarioPwa() {
+    const modal = document.getElementById("modalCalendario");
+    if (!modal) return;
+    document.getElementById("btnOpenCalendario")?.addEventListener("click", () => {
+      const hoje = new Date();
+      _calMesAtualPwa = hoje.getMonth();
+      _calAnoAtualPwa = hoje.getFullYear();
+      _calDiaSelecionadoPwa = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+      renderizarCalendarioPwa();
+      modal.classList.remove("hidden");
+    });
+    document.getElementById("btnCloseCalendario")?.addEventListener("click", () => {
+      modal.classList.add("hidden");
+    });
+    modal.addEventListener("click", (ev) => {
+      if (ev.target.id === "modalCalendario") {
+        modal.classList.add("hidden");
+      }
+    });
+    document.getElementById("btnCalPrev")?.addEventListener("click", () => {
+      _calMesAtualPwa--;
+      if (_calMesAtualPwa < 0) {
+        _calMesAtualPwa = 11;
+        _calAnoAtualPwa--;
+      }
+      _calDiaSelecionadoPwa = "";
+      renderizarCalendarioPwa();
+    });
+    document.getElementById("btnCalNext")?.addEventListener("click", () => {
+      _calMesAtualPwa++;
+      if (_calMesAtualPwa > 11) {
+        _calMesAtualPwa = 0;
+        _calAnoAtualPwa++;
+      }
+      _calDiaSelecionadoPwa = "";
+      renderizarCalendarioPwa();
+    });
+    document.getElementById("btnCalHoje")?.addEventListener("click", () => {
+      const hoje = new Date();
+      _calMesAtualPwa = hoje.getMonth();
+      _calAnoAtualPwa = hoje.getFullYear();
+      _calDiaSelecionadoPwa = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+      renderizarCalendarioPwa();
     });
   }
 
@@ -2729,6 +2949,7 @@
       }
     });
     vincularEventosEditorCertidaoPwa();
+    vincularEventosCalendarioPwa();
     document.getElementById("btnSaveCustomBadge").addEventListener("click", () => {
       const lbl = String(document.getElementById("inputCustomBadgeLabel").value || "").trim().toUpperCase();
       if (!lbl || !_editingBadgeItem) return;

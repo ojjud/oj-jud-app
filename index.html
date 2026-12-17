@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=47" />
+  <link rel="stylesheet" href="styles.css?v=48" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -80,6 +80,7 @@
         <div class="topbar-actions">
           <button type="button" id="btnSyncMandados" class="icon-btn" title="Atualizar" aria-label="Atualizar">↻</button>
           <button type="button" id="btnChangeFolder" class="icon-btn" title="Chave E2EE" aria-label="Chave E2EE">🔐</button>
+          <button type="button" id="btnOpenCalendario" class="icon-btn" title="Calendário de diligências" aria-label="Calendário de diligências">📅</button>
           <button type="button" id="btnOpenProfile" class="icon-btn" title="Perfil do usuário" aria-label="Perfil do usuário">👤</button>
         </div>
       </header>
@@ -321,7 +322,35 @@
     </div>
   </div>
 
+  <!-- MODAL CALENDÁRIO DE DILIGÊNCIAS -->
+  <div id="modalCalendario" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-left cal-modal-card">
+      <div class="cal-header">
+        <div id="txtCalMesTitulo" class="cal-mes-titulo">📅 —</div>
+        <div class="cal-nav">
+          <button type="button" id="btnCalPrev" class="cal-nav-btn" aria-label="Mês anterior">◀</button>
+          <button type="button" id="btnCalHoje" class="cal-nav-btn cal-nav-hoje">Hoje</button>
+          <button type="button" id="btnCalNext" class="cal-nav-btn" aria-label="Próximo mês">▶</button>
+        </div>
+      </div>
+      <div class="cal-weekdays">
+        <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+      </div>
+      <div id="gridCalendarioPwa" class="cal-grid"></div>
+      <div class="cal-legend">
+        <span><i class="cal-dot pos"></i> Com diligência positiva</span>
+        <span><i class="cal-dot neg"></i> Apenas negativa(s)</span>
+        <span><i class="cal-dot neu"></i> Sem diligência</span>
+        <span><i class="cal-dot fer"></i> Feriado nacional</span>
+      </div>
+      <div id="listaDiaCalendarioPwa" class="cal-day-acts hidden"></div>
+      <div class="row-end" style="margin-top:8px;">
+        <button type="button" id="btnCloseCalendario" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=47"></script>
+  <script src="app.js?v=48"></script>
 </body>
 </html>
