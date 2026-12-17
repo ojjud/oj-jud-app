@@ -19,7 +19,8 @@
     includeCoords: "ojjud_pwa_include_coords",
     modelosCertidao: "ojjud_pwa_modelos_certidao_v1",
     certidoesApp: "ojjud_pwa_certidoes_app_v1",
-    relatorioDiligencias: "ojjud_pwa_relatorio_dil_v1"
+    relatorioDiligencias: "ojjud_pwa_relatorio_dil_v1",
+    historicoPje: "ojjud_pwa_historico_pje_v1"
   };
 
   // =========================================================================
@@ -65,6 +66,8 @@
     modelosCertidao: readJson(STORAGE_KEYS.modelosCertidao, []) || [],
     certidoesApp: readJson(STORAGE_KEYS.certidoesApp, {}) || {},
     relatorioDiligencias: readJson(STORAGE_KEYS.relatorioDiligencias, []) || [],
+    historicoAtividadesAtivo: !!(readJson(STORAGE_KEYS.historicoPje, {}) || {}).ativo,
+    horariosPjePorDia: (readJson(STORAGE_KEYS.historicoPje, {}) || {}).porDia || {},
     atualizadoEm: (readJson(STORAGE_KEYS.mandados, {}) || {}).atualizadoEm || "",
     sortBy: localStorage.getItem(STORAGE_KEYS.sortBy) || "prazo",
     includeCoordinates: localStorage.getItem(STORAGE_KEYS.includeCoords) === "true",
@@ -968,6 +971,16 @@
       if (Array.isArray(payload?.relatorioDiligenciasResumo)) {
         state.relatorioDiligencias = payload.relatorioDiligenciasResumo;
         writeJson(STORAGE_KEYS.relatorioDiligencias, state.relatorioDiligencias);
+      }
+      if (typeof payload?.historicoAtividadesAtivo === "boolean") {
+        state.historicoAtividadesAtivo = payload.historicoAtividadesAtivo;
+        state.horariosPjePorDia = (payload.horariosPjePorDia && typeof payload.horariosPjePorDia === "object")
+          ? payload.horariosPjePorDia
+          : {};
+        writeJson(STORAGE_KEYS.historicoPje, {
+          ativo: state.historicoAtividadesAtivo,
+          porDia: state.horariosPjePorDia
+        });
       }
       for (const m of lista) {
         const key = getStableKey(m);
@@ -2633,11 +2646,10 @@
     const dataBr = `${d}/${m}/${y}`;
     const feriado = feriados[isoDate] || "";
     const info = mapa.get(isoDate);
-    if (!feriado && (!info || info.atos.length === 0)) {
-      box.classList.remove("hidden");
-      box.innerHTML = `<div class="cal-day-acts-title">${dataBr}</div><div class="cal-day-acts-empty">Nenhuma diligência registrada nesta data.</div>`;
-      return;
-    }
+    const horariosPjeDia = state.historicoAtividadesAtivo && Array.isArray(state.horariosPjePorDia?.[isoDate])
+      ? state.horariosPjePorDia[isoDate]
+      : [];
+
     let html = `<div class="cal-day-acts-title">${dataBr}${feriado ? ` • 🚩 ${escapeHtml(feriado)}` : ""}</div>`;
     if (info && info.atos.length > 0) {
       html += info.atos.map((a) => {
@@ -2652,7 +2664,19 @@
           ${a.processo ? `<div class="cal-day-act-proc">${escapeHtml(a.processo)}</div>` : ""}
         </div>`;
       }).join("");
+    } else if (!feriado) {
+      html += `<div class="cal-day-acts-empty">Nenhuma diligência registrada nesta data.</div>`;
     }
+
+    if (state.historicoAtividadesAtivo) {
+      html += `<div class="cal-pje-box">
+        <div class="cal-pje-title">🕒 PJe / TRT no PC</div>
+        ${horariosPjeDia.length > 0
+          ? `<div class="cal-pje-chips">${horariosPjeDia.map((h) => `<span class="cal-pje-chip">${escapeHtml(h)}</span>`).join("")}</div>`
+          : `<div class="cal-day-acts-empty">Sem registro de uso no PJe / TRT neste dia.</div>`}
+      </div>`;
+    }
+
     box.innerHTML = html;
     box.classList.remove("hidden");
   }
