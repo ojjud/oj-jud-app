@@ -1975,6 +1975,71 @@
     return "INTIMEI";
   }
 
+  function formatarEnderecoCertidaoPwa(raw) {
+    let txt = String(raw || "").replace(/\s+/g, " ").replace(/\s+([,.:;])/g, "$1").trim();
+    if (!txt) return "";
+
+    // Normaliza separadores " - " usados na tabela para vírgula e formata CEP 00000-000
+    txt = txt
+      .replace(/\s+-\s+(?=(?:CEP\b|[A-ZÀ-Ú]{2,}))/gi, ", ")
+      .replace(/,\s*(\d{1,5}[A-Za-z]?)\s*(?=,|$)/g, ", nº $1")
+      .replace(/\bCEP\s*:?\s*(\d{5})-?(\d{3})\b/gi, "CEP $1-$2");
+
+    const preposicoes = new Set([
+      "de", "da", "do", "das", "dos", "e", "em", "a", "o", "as", "os",
+      "no", "na", "nos", "nas", "ao", "aos", "à", "às", "por", "para", "com"
+    ]);
+    const ufs = new Set([
+      "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
+      "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"
+    ]);
+
+    const capPalavra = (palavra, idx) => {
+      if (!palavra) return "";
+      const pLower = palavra.toLowerCase();
+      if (pLower === "cep") return "CEP";
+      if (/^n[º°\.]?$/i.test(palavra)) return "nº";
+      if (pLower === "s/n" || pLower === "sn") return "S/N";
+      if (pLower === "np") return "NP";
+      if (pLower === "ap" || pLower === "apt" || pLower === "apto") return "Apto";
+      if (pLower === "bl" || pLower === "blo" || pLower === "bloco") return "Bloco";
+      if (palavra.includes("/")) {
+        const partes = palavra.split("/");
+        const c = partes[0] ? partes[0].split(" ").map((w, i) => capPalavra(w, i)).join(" ") : "";
+        const uf = partes[1] ? partes[1].toUpperCase() : "";
+        return `${c}/${uf}`;
+      }
+      const m = palavra.match(/^([^\w\u00C0-\u00FF]*)([\w\u00C0-\u00FF\-]+)([^\w\u00C0-\u00FF]*)$/i);
+      if (!m) return palavra;
+      const [, pre, nucleo, pos] = m;
+      const nLower = nucleo.toLowerCase();
+      const nUpper = nucleo.toUpperCase();
+      let res = nucleo;
+      if (ufs.has(nUpper) && (pos.includes(",") || idx > 0 && nucleo.length === 2 && !preposicoes.has(nLower))) {
+        res = nUpper;
+      } else if (/^(i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i.test(nucleo) && idx > 0) {
+        res = nUpper;
+      } else if (preposicoes.has(nLower) && idx > 0) {
+        res = nLower;
+      } else {
+        res = nLower.charAt(0).toUpperCase() + nLower.slice(1);
+      }
+      return pre + res + pos;
+    };
+
+    return txt.split(" ").map((p, i) => capPalavra(p, i)).join(" ");
+  }
+
+  function destacarVariaveisPendentesCertidaoPwa(html) {
+    return String(html || "").replace(
+      /(<span\b[^>]*class="[^"]*cert-var-pendente[^"]*"[^>]*>[\s\S]*?<\/span>)|(\[[A-Z0-9À-Ú_\s\-]+\])/g,
+      (match, jaSpan, token) => {
+        if (jaSpan) return jaSpan;
+        return `<span class="cert-var-pendente">${token}</span>`;
+      }
+    );
+  }
+
   function processarVariaveisModeloPwa(rawTexto, item, reg) {
     let txt = String(rawTexto || "");
     const hoje = new Date();
@@ -1983,36 +2048,36 @@
       ? reg.tentativas
       : (reg?.dataHoraDiligencia ? [reg] : []);
     const ult = tentativas[tentativas.length - 1] || reg || null;
-    const parUlt = ult?.dataHoraDiligencia ? formatarDataBrPwa(ult.dataHoraDiligencia) : { data: hojeBr, hora: "" };
+    const parUlt = ult?.dataHoraDiligencia ? formatarDataBrPwa(ult.dataHoraDiligencia) : null;
     const todasDatas = tentativas
       .map(t => {
         const p = formatarDataBrPwa(t?.dataHoraDiligencia);
         return typeof p === "object" ? (p.hora ? `${p.data} (${p.hora})` : p.data) : p;
       })
       .filter(Boolean)
-      .join(", ") || hojeBr;
+      .join(", ");
 
     const dest = String(item?.destinatario || "").trim();
-    const end = String(reg?.enderecoAtualizado || item?.endereco || "").trim();
+    const endRaw = String(reg?.enderecoAtualizado || item?.endereco || "").trim();
+    const end = formatarEnderecoCertidaoPwa(endRaw);
     const proc = String(item?.numeroProcesso || "").trim();
     const naPessoa = String(reg?.naPessoaDe || "").trim();
     const verbo = obterVerboAtoPwa(item?.badgeLabel);
-    const isPj = String(item?.documento || "").replace(/\D/g, "").length > 11;
-    const termoParte = isPj ? "a executada/reclamada" : "o(a) destinatário(a)";
+    const anotacoes = String(reg?.anotacoes || "").trim();
 
     const subs = [
       [/\[DATA DE HOJE\]/gi, hojeBr],
-      [/\[DATA [ÚU]LTIMA DILIG[ÊE]NCIA\]/gi, `no dia ${parUlt.data}${parUlt.hora ? `, às ${parUlt.hora}` : ""}`],
-      [/\[TODAS DATAS DILIG[ÊE]NCIAS\]/gi, todasDatas],
-      [/\[HORA\]/gi, parUlt.hora || ""],
-      [/\[ENDERE[ÇC]O DO DESTINAT[ÁA]RIO\]/gi, end],
-      [/\[ENDERE[ÇC]O\]/gi, end],
-      [/\[DESTINAT[ÁA]RIO\]/gi, dest],
-      [/\[PROCESSO\]/gi, proc],
-      [/\[NA PESSOA DE\]/gi, naPessoa || "responsável no local"],
+      [/\[DATA [ÚU]LTIMA DILIG[ÊE]NCIA\]/gi, parUlt ? `no dia ${parUlt.data}${parUlt.hora ? `, às ${parUlt.hora}` : ""}` : "[DATA ÚLTIMA DILIGÊNCIA]"],
+      [/\[TODAS DATAS DILIG[ÊE]NCIAS\]/gi, todasDatas || "[TODAS DATAS DILIGÊNCIAS]"],
+      [/\[HORA\]/gi, parUlt?.hora || "[HORA]"],
+      [/\[ENDERE[ÇC]O DO DESTINAT[ÁA]RIO\]/gi, end || "[ENDEREÇO DO DESTINATÁRIO]"],
+      [/\[ENDERE[ÇC]O\]/gi, end || "[ENDEREÇO]"],
+      [/\[DESTINAT[ÁA]RIO\]/gi, dest || "[DESTINATÁRIO]"],
+      [/\[PROCESSO\]/gi, proc || "[PROCESSO]"],
+      [/\[NA PESSOA DE\]/gi, naPessoa || "[NA PESSOA DE]"],
       [/\[VERBO_ATO\]/gi, verbo],
-      [/\[TERMO_PARTE\]/gi, termoParte],
-      [/\[ANOTACOES\]|\[ANOTA[ÇC][ÕO]ES\]/gi, String(reg?.anotacoes || "").trim()]
+      [/\[TERMO_PARTE\]|\[TERMO PARTE\]|\[PAPEL\]|\[POLO\]/gi, "[TERMO_PARTE]"],
+      [/\[ANOTACOES\]|\[ANOTA[ÇC][ÕO]ES\]/gi, anotacoes || "[ANOTAÇÕES]"]
     ];
     for (const [rx, val] of subs) {
       txt = txt.replace(rx, val);
@@ -2020,7 +2085,7 @@
     if (!/<p|<div|<br/i.test(txt)) {
       txt = txt.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
     }
-    return txt;
+    return destacarVariaveisPendentesCertidaoPwa(txt);
   }
 
   function gerarCertidaoModeloSistemaPwa(item, reg) {
@@ -2029,7 +2094,8 @@
     const destComFant = (fant && !String(item?.destinatario || "").toUpperCase().includes(fant.toUpperCase()))
       ? `${dest} (${escapeHtml(fant)})`
       : dest;
-    const end = escapeHtml(reg?.enderecoAtualizado || item?.endereco || "endereço constante do mandado");
+    const endFmt = formatarEnderecoCertidaoPwa(reg?.enderecoAtualizado || item?.endereco || "");
+    const end = endFmt ? escapeHtml(endFmt) : `<span class="cert-var-pendente">[ENDEREÇO DO DESTINATÁRIO]</span>`;
     const hoje = new Date();
     const hojeBr = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
     const dtObj = reg?.dataHoraDiligencia ? formatarDataBrPwa(reg.dataHoraDiligencia) : { data: hojeBr, hora: "" };
@@ -2040,14 +2106,14 @@
     if (resultado === "negativa") {
       const obs = String(reg?.anotacoes || "").trim();
       const trechoObs = obs ? ` ${escapeHtml(obs)}` : " não logrando êxito em localizar o(a) destinatário(a) no local.";
-      return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, para cumprimento do mandado em face de <strong>${destComFant}</strong>, onde${trechoObs}</p><p>Diante do exposto, devolvo o presente mandado para os devidos fins.</p>`;
+      return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, para cumprimento do mandado em face de <span class="cert-var-pendente">[TERMO_PARTE]</span> <strong>${destComFant}</strong>, onde${trechoObs}</p><p>Diante do exposto, devolvo o presente mandado para os devidos fins.</p>`;
     }
 
     const naPessoa = String(reg?.naPessoaDe || "").trim();
     const trechoPessoa = naPessoa
       ? `, na pessoa de <strong>${escapeHtml(naPessoa)}</strong>, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo.`
       : `, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo.`;
-    return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, onde <strong>${verbo}</strong> <strong>${destComFant}</strong>${trechoPessoa}</p><p>Diante do exposto, devolvo o presente mandado devidamente cumprido para os devidos fins.</p>`;
+    return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, onde <strong>${verbo}</strong> <span class="cert-var-pendente">[TERMO_PARTE]</span> <strong>${destComFant}</strong>${trechoPessoa}</p><p>Diante do exposto, devolvo o presente mandado devidamente cumprido para os devidos fins.</p>`;
   }
 
   function renderizarAtalhosModelosCertidaoPwa(filtro = "") {
@@ -2123,6 +2189,39 @@
         editor.focus();
         document.execCommand(cmd, false, null);
       });
+    });
+
+    const btnCase = document.getElementById("btnCertAlternarCase");
+    btnCase?.addEventListener("mousedown", (ev) => ev.preventDefault());
+    btnCase?.addEventListener("click", () => {
+      const editor = document.getElementById("editorCertidaoPwa");
+      if (!editor) return;
+      editor.focus();
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      let range = sel.getRangeAt(0);
+      if (!editor.contains(range.commonAncestorContainer)) return;
+
+      if (range.collapsed && range.startContainer.nodeType === Node.TEXT_NODE) {
+        const txt = range.startContainer.nodeValue || "";
+        let ini = range.startOffset;
+        let fim = range.startOffset;
+        while (ini > 0 && /[\w\u00C0-\u00FF]/.test(txt[ini - 1])) ini--;
+        while (fim < txt.length && /[\w\u00C0-\u00FF]/.test(txt[fim])) fim++;
+        if (fim > ini) {
+          range = document.createRange();
+          range.setStart(range.startContainer, ini);
+          range.setEnd(range.startContainer, fim);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
+
+      const selecionado = sel.toString();
+      if (!selecionado) return;
+      const paraMaiusc = selecionado !== selecionado.toUpperCase();
+      const novoTxt = paraMaiusc ? selecionado.toUpperCase() : selecionado.toLowerCase();
+      document.execCommand("insertText", false, novoTxt);
     });
 
     document.getElementById("btnCertModeloSistema")?.addEventListener("click", () => {

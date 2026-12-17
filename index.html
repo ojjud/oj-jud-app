@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=31" />
+  <link rel="stylesheet" href="styles.css?v=32" />
 </head>
 <body>
   <div id="app" class="app-root">
@@ -292,7 +292,7 @@
           <button type="button" class="cert-tb-btn" data-cmd="italic" title="Itálico"><em>I</em></button>
           <button type="button" class="cert-tb-btn" data-cmd="underline" title="Sublinhado"><u>U</u></button>
           <button type="button" class="cert-tb-btn" data-cmd="strikeThrough" title="Tachado"><s>S</s></button>
-          <button type="button" class="cert-tb-btn" data-cmd="removeFormat" title="Limpar formatação">aA</button>
+          <button type="button" id="btnCertAlternarCase" class="cert-tb-btn" title="Alternar maiúsculas/minúsculas"><strong>aA</strong></button>
           <button type="button" class="cert-tb-btn" data-cmd="justifyLeft" title="Alinhar à esquerda">⫷</button>
           <button type="button" class="cert-tb-btn" data-cmd="justifyCenter" title="Centralizar">☰</button>
           <button type="button" class="cert-tb-btn" data-cmd="justifyRight" title="Alinhar à direita">⫸</button>
@@ -312,7 +312,9 @@
         <div id="gridCertidaoAtalhos" class="cert-modelos-grid"></div>
       </div>
 
-      <div class="row-end" style="margin-top:12px;gap:8px;">
+      <p class="cert-vars-hint">ℹ️ Variáveis em <span class="cert-var-pendente">vermelho</span> serão preenchidas automaticamente na extensão do navegador caso não sejam alteradas no celular.</p>
+
+      <div class="row-end" style="margin-top:10px;gap:8px;">
         <button type="button" id="btnCloseCertEditor" class="btn btn-text">Fechar</button>
         <button type="button" id="btnSaveCertEditor" class="btn btn-primary" style="padding:8px 16px;font-size:13px;">Salvar Certidão</button>
       </div>
@@ -320,6 +322,6 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>
