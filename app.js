@@ -850,6 +850,15 @@
     detail: document.getElementById("viewDetail")
   };
 
+  function showToast(texto) {
+    const toastEl = document.getElementById("appToast");
+    if (!toastEl) return;
+    toastEl.textContent = String(texto || "");
+    toastEl.classList.remove("hidden");
+    clearTimeout(window._ojToastTimer);
+    window._ojToastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2800);
+  }
+
   function showView(name) {
     Object.entries(views).forEach(([k, el]) => {
       el.classList.toggle("hidden", k !== name);
