@@ -2076,7 +2076,7 @@
       [/\[PROCESSO\]/gi, proc || "[PROCESSO]"],
       [/\[NA PESSOA DE\]/gi, naPessoa || "[NA PESSOA DE]"],
       [/\[VERBO_ATO\]/gi, verbo],
-      [/\[TERMO_PARTE\]|\[TERMO PARTE\]|\[PAPEL\]|\[POLO\]/gi, "[TERMO_PARTE]"],
+      [/\[TERMO_PARTE\]|\[TERMO PARTE\]|\[PAPEL\]|\[POLO\]/gi, String(item?.termoParte || "").trim() || "[TERMO_PARTE]"],
       [/\[ANOTACOES\]|\[ANOTA[ÇC][ÕO]ES\]/gi, anotacoes || "[ANOTAÇÕES]"]
     ];
     for (const [rx, val] of subs) {
@@ -2103,17 +2103,22 @@
     const verbo = obterVerboAtoPwa(item?.badgeLabel);
     const resultado = String(reg?.resultado || "").toLowerCase();
 
+    const termoParteVal = String(item?.termoParte || "").trim();
+    const termoParteHtml = termoParteVal
+      ? escapeHtml(termoParteVal)
+      : `<span class="cert-var-pendente">[TERMO_PARTE]</span>`;
+
     if (resultado === "negativa") {
       const obs = String(reg?.anotacoes || "").trim();
       const trechoObs = obs ? ` ${escapeHtml(obs)}` : " não logrando êxito em localizar o(a) destinatário(a) no local.";
-      return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, para cumprimento do mandado em face de <span class="cert-var-pendente">[TERMO_PARTE]</span> <strong>${destComFant}</strong>, onde${trechoObs}</p><p>Diante do exposto, devolvo o presente mandado para os devidos fins.</p>`;
+      return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, para cumprimento do mandado em face de ${termoParteHtml} <strong>${destComFant}</strong>, onde${trechoObs}</p><p>Diante do exposto, devolvo o presente mandado para os devidos fins.</p>`;
     }
 
     const naPessoa = String(reg?.naPessoaDe || "").trim();
     const trechoPessoa = naPessoa
       ? `, na pessoa de <strong>${escapeHtml(naPessoa)}</strong>, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo.`
       : `, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo.`;
-    return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, onde <strong>${verbo}</strong> <span class="cert-var-pendente">[TERMO_PARTE]</span> <strong>${destComFant}</strong>${trechoPessoa}</p><p>Diante do exposto, devolvo o presente mandado devidamente cumprido para os devidos fins.</p>`;
+    return `<p>Certifico que, no dia <strong>${escapeHtml(dtObj.data)}</strong>${trechoHora}, compareci à ${end}, onde <strong>${verbo}</strong> ${termoParteHtml} <strong>${destComFant}</strong>${trechoPessoa}</p><p>Diante do exposto, devolvo o presente mandado devidamente cumprido para os devidos fins.</p>`;
   }
 
   function renderizarAtalhosModelosCertidaoPwa(filtro = "") {
