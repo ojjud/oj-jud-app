@@ -1394,7 +1394,7 @@
         });
         chkLabel.appendChild(chk);
         const chkTxt = document.createElement("span");
-        chkTxt.textContent = "✅ Certificar no PJe";
+        chkTxt.textContent = "Certificar no PJe";
         chkLabel.appendChild(chkTxt);
         chkLabel.addEventListener("click", (ev) => ev.stopPropagation());
         conclRow.appendChild(chkLabel);
