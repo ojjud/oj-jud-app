@@ -1292,6 +1292,14 @@
         main.appendChild(docEl);
       }
 
+      const termoParteCard = String(item.termoParte || "").trim();
+      if (termoParteCard) {
+        const termoEl = document.createElement("div");
+        termoEl.className = "mandado-termo-parte";
+        termoEl.textContent = `Parte: ${termoParteCard.charAt(0).toUpperCase() + termoParteCard.slice(1)}`;
+        main.appendChild(termoEl);
+      }
+
       if (item.endereco) {
         const addrBtn = document.createElement("button");
         addrBtn.type = "button";
@@ -2161,7 +2169,15 @@
     const buscaInput = document.getElementById("inputCertBuscaModelo");
     if (!modal || !editor) return;
 
-    if (destEl) destEl.textContent = item?.destinatario || "Destinatário";
+    if (destEl) {
+      const nomeBase = String(item?.destinatario || "Destinatário").trim();
+      const termoEdit = String(item?.termoParte || "").trim();
+      if (termoEdit) {
+        destEl.innerHTML = `${escapeHtml(nomeBase)} <span class="cert-modal-termo-pill">${escapeHtml(termoEdit)}</span>`;
+      } else {
+        destEl.textContent = nomeBase;
+      }
+    }
     if (procEl) procEl.textContent = `Proc: ${item?.numeroProcesso || "Não informado"}`;
     if (buscaInput) {
       buscaInput.value = "";
