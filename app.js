@@ -1292,11 +1292,11 @@
         main.appendChild(docEl);
       }
 
-      const termoParteCard = String(item.termoParte || "").trim();
+      const termoParteCard = formatarRotuloTermoPartePwa(item.termoParte);
       if (termoParteCard) {
         const termoEl = document.createElement("div");
         termoEl.className = "mandado-termo-parte";
-        termoEl.textContent = `Parte: ${termoParteCard.charAt(0).toUpperCase() + termoParteCard.slice(1)}`;
+        termoEl.textContent = termoParteCard;
         main.appendChild(termoEl);
       }
 
@@ -2160,6 +2160,13 @@
     });
   }
 
+  function formatarRotuloTermoPartePwa(raw) {
+    let s = String(raw || "").trim();
+    if (!s) return "";
+    s = s.replace(/^(?:o\(a\)|o|a)\s+/i, "").trim();
+    return s ? (s.charAt(0).toUpperCase() + s.slice(1)) : "";
+  }
+
   function abrirEditorCertidaoPwa(item) {
     _editingCertItem = item;
     const modal = document.getElementById("modalCertidaoEditor");
@@ -2171,7 +2178,7 @@
 
     if (destEl) {
       const nomeBase = String(item?.destinatario || "Destinatário").trim();
-      const termoEdit = String(item?.termoParte || "").trim();
+      const termoEdit = formatarRotuloTermoPartePwa(item?.termoParte);
       if (termoEdit) {
         destEl.innerHTML = `${escapeHtml(nomeBase)} <span class="cert-modal-termo-pill">${escapeHtml(termoEdit)}</span>`;
       } else {
