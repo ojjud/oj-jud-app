@@ -20,7 +20,8 @@
     modelosCertidao: "ojjud_pwa_modelos_certidao_v1",
     certidoesApp: "ojjud_pwa_certidoes_app_v1",
     relatorioDiligencias: "ojjud_pwa_relatorio_dil_v1",
-    historicoPje: "ojjud_pwa_historico_pje_v1"
+    historicoPje: "ojjud_pwa_historico_pje_v1",
+    tentativasExcluidas: "ojjud_pwa_tentativas_excl_v1"
   };
 
   // =========================================================================
@@ -66,6 +67,7 @@
     modelosCertidao: readJson(STORAGE_KEYS.modelosCertidao, []) || [],
     certidoesApp: readJson(STORAGE_KEYS.certidoesApp, {}) || {},
     relatorioDiligencias: readJson(STORAGE_KEYS.relatorioDiligencias, []) || [],
+    tentativasExcluidas: readJson(STORAGE_KEYS.tentativasExcluidas, {}) || {},
     historicoAtividadesAtivo: !!(readJson(STORAGE_KEYS.historicoPje, {}) || {}).ativo,
     horariosPjePorDia: (readJson(STORAGE_KEYS.historicoPje, {}) || {}).porDia || {},
     atualizadoEm: (readJson(STORAGE_KEYS.mandados, {}) || {}).atualizadoEm || "",
@@ -680,69 +682,165 @@
     }
   }
 
+  function normalizarTentativasRegistroPwa(reg) {
+    if (!reg || typeof reg !== "object") return [];
+    if (Array.isArray(reg.tentativas) && reg.tentativas.length > 0) {
+      return reg.tentativas.filter((t) => t && t.id);
+    }
+    if (reg.dataHoraDiligencia || reg.resultado) {
+      return [{
+        id: `legacy_${reg.dataHoraDiligencia || reg.resultado || "1"}`,
+        resultado: reg.resultado || "",
+        naPessoaDe: reg.naPessoaDe || "",
+        anotacoes: reg.anotacoes || "",
+        endereco: reg.enderecoAtualizado || reg.enderecoOriginal || "",
+        enderecoFoiAlterado: Boolean(reg.enderecoFoiAlterado),
+        latitude: reg.latitude ?? null,
+        longitude: reg.longitude ?? null,
+        dataHoraDiligencia: reg.dataHoraDiligencia || "",
+        atualizadoEm: reg.atualizadoEm || reg.dataHoraDiligencia || ""
+      }];
+    }
+    return [];
+  }
+
+  function mesclarTentativasExcluidasPwa(remExcl, locExcl) {
+    const out = { ...(remExcl && typeof remExcl === "object" ? remExcl : {}) };
+    for (const [id, ts] of Object.entries(locExcl && typeof locExcl === "object" ? locExcl : {})) {
+      if (!id || !ts) continue;
+      const tLoc = Date.parse(ts) || 0;
+      const tRem = out[id] ? (Date.parse(out[id]) || 0) : 0;
+      if (tLoc >= tRem) out[id] = ts;
+    }
+    const entries = Object.entries(out)
+      .sort((a, b) => (Date.parse(b[1]) || 0) - (Date.parse(a[1]) || 0))
+      .slice(0, 300);
+    return Object.fromEntries(entries);
+  }
+
+  function mesclarRegistroDiligenciaPwa(rem, loc, excluidasMap, clearPending = false) {
+    const tentMap = new Map();
+    const adicionar = (t, isLocal) => {
+      if (!t || !t.id) return;
+      const tTs = Date.parse(t.atualizadoEm || t.dataHoraDiligencia || 0) || 0;
+      const delIso = excluidasMap?.[t.id];
+      if (delIso) {
+        const delTs = Date.parse(delIso) || 0;
+        if (delTs >= tTs) return;
+      }
+      const prev = tentMap.get(t.id);
+      if (!prev) {
+        tentMap.set(t.id, { ...t });
+        return;
+      }
+      const prevTs = Date.parse(prev.atualizadoEm || prev.dataHoraDiligencia || 0) || 0;
+      if (tTs > prevTs || (tTs === prevTs && isLocal)) {
+        tentMap.set(t.id, { ...t });
+      }
+    };
+
+    for (const t of normalizarTentativasRegistroPwa(rem)) adicionar(t, false);
+    for (const t of normalizarTentativasRegistroPwa(loc)) adicionar(t, true);
+
+    const tentativas = Array.from(tentMap.values()).sort((a, b) =>
+      String(a.dataHoraDiligencia || "").localeCompare(String(b.dataHoraDiligencia || ""))
+    );
+    if (tentativas.length === 0) return null;
+
+    const maisRecente = tentativas[tentativas.length - 1];
+    const tsRem = Date.parse(rem?.atualizadoEm || 0) || 0;
+    const tsLoc = Date.parse(loc?.atualizadoEm || 0) || 0;
+    const base = tsLoc >= tsRem ? (loc || rem || {}) : (rem || loc || {});
+    return {
+      ...base,
+      idMandado: base.idMandado || rem?.idMandado || loc?.idMandado || "",
+      numeroProcesso: base.numeroProcesso || rem?.numeroProcesso || loc?.numeroProcesso || "",
+      destinatario: base.destinatario || rem?.destinatario || loc?.destinatario || "",
+      resultado: maisRecente.resultado,
+      naPessoaDe: maisRecente.naPessoaDe || "",
+      anotacoes: maisRecente.anotacoes || "",
+      enderecoOriginal: base.enderecoOriginal || rem?.enderecoOriginal || loc?.enderecoOriginal || "",
+      enderecoAtualizado: maisRecente.endereco || base.enderecoAtualizado || "",
+      enderecoFoiAlterado: Boolean(maisRecente.enderecoFoiAlterado),
+      latitude: maisRecente.latitude ?? null,
+      longitude: maisRecente.longitude ?? null,
+      dataHoraDiligencia: maisRecente.dataHoraDiligencia,
+      atualizadoEm: new Date(Math.max(tsRem, tsLoc, Date.parse(maisRecente.atualizadoEm || 0) || 0)).toISOString(),
+      tentativas,
+      pendenteEnvio: clearPending ? false : Boolean(loc?.pendenteEnvio)
+    };
+  }
+
+  function mesclarMapasDiligenciasPwa(remMap, locMap, excluidasMap, keysToDelete = [], clearPending = false) {
+    const merged = {};
+    const keys = new Set([
+      ...Object.keys(remMap && typeof remMap === "object" ? remMap : {}),
+      ...Object.keys(locMap && typeof locMap === "object" ? locMap : {})
+    ]);
+    for (const k of keys) {
+      if (keysToDelete.includes(k) && !remMap?.[k]) continue;
+      const item = mesclarRegistroDiligenciaPwa(remMap?.[k], locMap?.[k], excluidasMap, clearPending);
+      if (item) merged[k] = item;
+    }
+    return merged;
+  }
+
+  function mesclarMapaLwwPwa(remMap, locMap, clearPending = false) {
+    const merged = {};
+    const remObj = remMap && typeof remMap === "object" ? remMap : {};
+    const locObj = locMap && typeof locMap === "object" ? locMap : {};
+    for (const [k, v] of Object.entries(remObj)) {
+      if (v) merged[k] = { ...v, pendenteEnvio: false };
+    }
+    for (const [k, v] of Object.entries(locObj)) {
+      if (!v) continue;
+      const rem = merged[k];
+      const tsLoc = v.atualizadoEm ? Date.parse(v.atualizadoEm) : 0;
+      const tsRem = rem?.atualizadoEm ? Date.parse(rem.atualizadoEm) : 0;
+      if (!rem || tsLoc >= tsRem) {
+        merged[k] = { ...v, pendenteEnvio: clearPending ? false : Boolean(v.pendenteEnvio) };
+      }
+    }
+    return merged;
+  }
+
   async function uploadDiligenciasMergedVault(passphrase, localDiligencias, atualizadoEmIso, keysToDelete = []) {
     let remoteMap = {};
     let remoteEstagios = {};
     let remoteTipos = {};
     let remoteCertidoes = {};
+    let remoteExcluidas = {};
     try {
       const remotePayload = await fetchVaultChannel("app_to_ext", passphrase);
       remoteMap = remotePayload?.diligencias || {};
       remoteEstagios = remotePayload?.estagios || {};
       remoteTipos = remotePayload?.tiposEditados || {};
       remoteCertidoes = remotePayload?.certidoesApp || {};
+      remoteExcluidas = remotePayload?.tentativasExcluidas || {};
     } catch (e) {
       if (e.code === "WRONG_E2EE_KEY" || e.code === "AUTH_REQUIRED") throw e;
       remoteMap = {};
       remoteEstagios = {};
       remoteTipos = {};
       remoteCertidoes = {};
+      remoteExcluidas = {};
     }
 
-    const merged = { ...remoteMap };
-    for (const delKey of keysToDelete) {
-      delete merged[delKey];
-    }
-    for (const [key, val] of Object.entries(localDiligencias)) {
-      merged[key] = { ...val, pendenteEnvio: false };
-    }
+    const mergedExcluidas = mesclarTentativasExcluidasPwa(remoteExcluidas, state.tentativasExcluidas);
+    state.tentativasExcluidas = mergedExcluidas;
+    writeJson(STORAGE_KEYS.tentativasExcluidas, state.tentativasExcluidas);
 
-    const mergedEstagios = { ...remoteEstagios };
-    for (const [k, v] of Object.entries(state.estagios || {})) {
-      if (!v) continue;
-      const rem = mergedEstagios[k];
-      const tsLoc = v.atualizadoEm ? Date.parse(v.atualizadoEm) : 0;
-      const tsRem = rem?.atualizadoEm ? Date.parse(rem.atualizadoEm) : 0;
-      if (!rem || tsLoc >= tsRem) {
-        mergedEstagios[k] = { ...v, pendenteEnvio: false };
-      }
-    }
+    const merged = mesclarMapasDiligenciasPwa(remoteMap, localDiligencias, mergedExcluidas, keysToDelete, true);
+
+    const mergedEstagios = mesclarMapaLwwPwa(remoteEstagios, state.estagios, true);
     state.estagios = mergedEstagios;
     writeJson(STORAGE_KEYS.estagios, state.estagios);
 
-    const mergedTipos = { ...remoteTipos };
-    for (const [k, v] of Object.entries(state.tiposEditados || {})) {
-      if (!v) continue;
-      const rem = mergedTipos[k];
-      const tsLoc = v.atualizadoEm ? Date.parse(v.atualizadoEm) : 0;
-      const tsRem = rem?.atualizadoEm ? Date.parse(rem.atualizadoEm) : 0;
-      if (!rem || tsLoc >= tsRem) {
-        mergedTipos[k] = { ...v, pendenteEnvio: false };
-      }
-    }
+    const mergedTipos = mesclarMapaLwwPwa(remoteTipos, state.tiposEditados, true);
     state.tiposEditados = mergedTipos;
     writeJson(STORAGE_KEYS.tiposEditados, state.tiposEditados);
 
-    const mergedCertidoes = { ...remoteCertidoes };
-    for (const [k, v] of Object.entries(state.certidoesApp || {})) {
-      if (!v) continue;
-      const rem = mergedCertidoes[k];
-      const tsLoc = v.atualizadoEm ? Date.parse(v.atualizadoEm) : 0;
-      const tsRem = rem?.atualizadoEm ? Date.parse(rem.atualizadoEm) : 0;
-      if (!rem || tsLoc >= tsRem) {
-        mergedCertidoes[k] = { ...v, pendenteEnvio: false };
-      }
-    }
+    const mergedCertidoes = mesclarMapaLwwPwa(remoteCertidoes, state.certidoesApp, true);
     state.certidoesApp = mergedCertidoes;
     writeJson(STORAGE_KEYS.certidoesApp, state.certidoesApp);
 
@@ -752,7 +850,8 @@
       diligencias: merged,
       estagios: mergedEstagios,
       tiposEditados: mergedTipos,
-      certidoesApp: mergedCertidoes
+      certidoesApp: mergedCertidoes,
+      tentativasExcluidas: mergedExcluidas
     };
     await upsertVaultChannel("app_to_ext", payload, passphrase);
     return merged;
@@ -917,14 +1016,36 @@
       const hasPendingEst = Object.values(state.estagios || {}).some((e) => e && e.pendenteEnvio);
       const hasPendingTipos = Object.values(state.tiposEditados || {}).some((t) => t && t.pendenteEnvio);
       const hasPendingCert = Object.values(state.certidoesApp || {}).some((c) => c && c.pendenteEnvio);
+      const nowIsoSync = toLocalIsoOffset(
+        new Date().toISOString().slice(0, 10),
+        new Date().toTimeString().slice(0, 5)
+      );
       if (hasPendingDil || hasPendingEst || hasPendingTipos || hasPendingCert) {
-        const nowIso = toLocalIsoOffset(
-          new Date().toISOString().slice(0, 10),
-          new Date().toTimeString().slice(0, 5)
-        );
-        const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, nowIso);
+        const merged = await uploadDiligenciasMergedVault(state.syncE2eeKey, state.diligencias, nowIsoSync);
         state.diligencias = merged;
-        writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIso, diligencias: merged });
+        writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: nowIsoSync, diligencias: merged });
+      } else {
+        // Puxa alterações feitas por outros celulares/PWAs no canal compartilhado app_to_ext
+        const remoteApp = await fetchVaultChannel("app_to_ext", state.syncE2eeKey).catch((e) => {
+          if (e.code === "WRONG_E2EE_KEY" || e.code === "AUTH_REQUIRED") throw e;
+          return null;
+        });
+        if (remoteApp && typeof remoteApp === "object") {
+          state.tentativasExcluidas = mesclarTentativasExcluidasPwa(remoteApp.tentativasExcluidas, state.tentativasExcluidas);
+          writeJson(STORAGE_KEYS.tentativasExcluidas, state.tentativasExcluidas);
+
+          state.diligencias = mesclarMapasDiligenciasPwa(remoteApp.diligencias, state.diligencias, state.tentativasExcluidas, [], true);
+          writeJson(STORAGE_KEYS.diligencias, { versao: 1, atualizadoEm: remoteApp.atualizadoEm || nowIsoSync, diligencias: state.diligencias });
+
+          state.estagios = mesclarMapaLwwPwa(remoteApp.estagios, state.estagios, true);
+          writeJson(STORAGE_KEYS.estagios, state.estagios);
+
+          state.tiposEditados = mesclarMapaLwwPwa(remoteApp.tiposEditados, state.tiposEditados, true);
+          writeJson(STORAGE_KEYS.tiposEditados, state.tiposEditados);
+
+          state.certidoesApp = mesclarMapaLwwPwa(remoteApp.certidoesApp, state.certidoesApp, true);
+          writeJson(STORAGE_KEYS.certidoesApp, state.certidoesApp);
+        }
       }
 
       const payload = await fetchVaultChannel("ext_to_app", state.syncE2eeKey);
@@ -1718,6 +1839,7 @@
     }
 
     const idTentativa = state.detailState.tentativaIdEditando || (crypto.randomUUID ? crypto.randomUUID() : `tent_${Date.now()}`);
+    const agoraTentIso = new Date().toISOString();
     const novaTent = {
       id: idTentativa,
       resultado: res,
@@ -1727,7 +1849,8 @@
       enderecoFoiAlterado: foiAlterado,
       latitude: state.detailState.latitude,
       longitude: state.detailState.longitude,
-      dataHoraDiligencia: dataIso
+      dataHoraDiligencia: dataIso,
+      atualizadoEm: agoraTentIso
     };
 
     const idx = listaBase.findIndex((t) => t.id === idTentativa);
@@ -1749,6 +1872,7 @@
       latitude: maisRecente.latitude,
       longitude: maisRecente.longitude,
       dataHoraDiligencia: maisRecente.dataHoraDiligencia,
+      atualizadoEm: agoraTentIso,
       tentativas: listaBase,
       pendenteEnvio: true
     };
@@ -1798,6 +1922,9 @@
     const stableKey = getStableKey(item);
     const filtradas = (anterior.tentativas || []).filter((t) => t.id !== tentativaId);
     const keysToDelete = [];
+    const agoraDelIso = new Date().toISOString();
+    state.tentativasExcluidas = mesclarTentativasExcluidasPwa(state.tentativasExcluidas, { [tentativaId]: agoraDelIso });
+    writeJson(STORAGE_KEYS.tentativasExcluidas, state.tentativasExcluidas);
 
     if (filtradas.length === 0) {
       delete state.diligencias[chaveExistente];
