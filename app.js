@@ -2434,6 +2434,7 @@
           editor.innerHTML = html;
         }
         atualizarVisibilidadeAvisoVariaveisCertPwa();
+        atualizarEstadoBotaoSalvarCertPwa();
       });
       grid.appendChild(btn);
     });
@@ -2488,12 +2489,25 @@
             } else {
               editor.innerHTML = gerarCertidaoModeloSistemaPwa(item, reg);
             }
+            atualizarVisibilidadeAvisoVariaveisCertPwa();
+            atualizarEstadoBotaoSalvarCertPwa();
           }
         });
         chip.appendChild(btnHora);
       }
       row.appendChild(chip);
     });
+  }
+
+  let _certInicialHtmlPwa = "";
+
+  function atualizarEstadoBotaoSalvarCertPwa() {
+    const editor = document.getElementById("editorCertidaoPwa");
+    const btnSave = document.getElementById("btnSaveCertEditor");
+    if (!editor || !btnSave) return;
+    const atual = editor.innerHTML;
+    const modificado = atual !== _certInicialHtmlPwa && atual.trim().length > 0;
+    btnSave.disabled = !modificado;
   }
 
   function atualizarVisibilidadeAvisoVariaveisCertPwa() {
@@ -2541,11 +2555,15 @@
     const certObj = (key && state.certidoesApp[key]) || null;
     const reg = findDiligenciaForMandado(state.diligencias, item);
     renderizarDatasDiligenciasModalCert(item, reg);
-    if (certObj?.certidaoHtml && String(certObj.certidaoHtml).trim()) {
+    const temSalva = Boolean(certObj?.certidaoHtml && String(certObj.certidaoHtml).trim());
+    if (temSalva) {
       editor.innerHTML = certObj.certidaoHtml;
     } else {
       editor.innerHTML = gerarCertidaoModeloSistemaPwa(item, reg);
     }
+    document.getElementById("btnDeleteCertEditor")?.classList.toggle("hidden", !temSalva);
+    _certInicialHtmlPwa = editor.innerHTML;
+    atualizarEstadoBotaoSalvarCertPwa();
 
     renderizarAtalhosModelosCertidaoPwa("");
     atualizarVisibilidadeAvisoVariaveisCertPwa();
@@ -2569,6 +2587,7 @@
         if (!cmd || !editor) return;
         editor.focus();
         document.execCommand(cmd, false, null);
+        atualizarEstadoBotaoSalvarCertPwa();
       });
     });
 
@@ -2603,6 +2622,7 @@
       const paraMaiusc = selecionado !== selecionado.toUpperCase();
       const novoTxt = paraMaiusc ? selecionado.toUpperCase() : selecionado.toLowerCase();
       document.execCommand("insertText", false, novoTxt);
+      atualizarEstadoBotaoSalvarCertPwa();
     });
 
     const aplicarTitleCasePwa = (str) => {
@@ -2666,6 +2686,7 @@
         sel.removeAllRanges();
         sel.addRange(nr);
       } catch (_) { }
+      atualizarEstadoBotaoSalvarCertPwa();
     });
 
     const editorCertEl = document.getElementById("editorCertidaoPwa");
@@ -2682,6 +2703,7 @@
       editorCertEl.addEventListener("input", () => {
         salvarSelCertPwa();
         atualizarVisibilidadeAvisoVariaveisCertPwa();
+        atualizarEstadoBotaoSalvarCertPwa();
       });
     }
 
@@ -2698,6 +2720,9 @@
       }
     });
 
+    document.getElementById("btnBackCertEditor")?.addEventListener("click", () => {
+      fecharModalCertidaoLimpo(false);
+    });
     document.getElementById("btnCloseCertEditor")?.addEventListener("click", () => {
       fecharModalCertidaoLimpo(false);
     });
@@ -2717,7 +2742,8 @@
     });
 
     document.getElementById("btnSaveCertEditor")?.addEventListener("click", async () => {
-      if (!_editingCertItem) return;
+      const btnSave = document.getElementById("btnSaveCertEditor");
+      if (!_editingCertItem || btnSave?.disabled) return;
       const editor = document.getElementById("editorCertidaoPwa");
       const html = String(editor?.innerHTML || "").trim();
       fecharModalCertidaoLimpo(false);
