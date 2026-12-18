@@ -2250,7 +2250,7 @@
       .join(", ");
 
     const dest = String(item?.destinatario || "").trim();
-    const endRaw = String(reg?.enderecoAtualizado || item?.endereco || "").trim();
+    const endRaw = String(ult?.endereco || reg?.enderecoAtualizado || item?.endereco || "").trim();
     const end = formatarEnderecoCertidaoPwa(endRaw);
     const proc = String(item?.numeroProcesso || "").trim();
     const naPessoa = String(reg?.naPessoaDe || ult?.naPessoaDe || "").trim();
@@ -2286,14 +2286,14 @@
     const destComFant = (fant && !String(item?.destinatario || "").toUpperCase().includes(fant.toUpperCase()))
       ? `${dest} (${escapeHtml(fant)})`
       : dest;
-    const endFmt = formatarEnderecoCertidaoPwa(reg?.enderecoAtualizado || item?.endereco || "");
-    const end = endFmt ? escapeHtml(endFmt) : `<span class="cert-var-pendente">[ENDEREÇO DO DESTINATÁRIO]</span>`;
-    const hoje = new Date();
-    const hojeBr = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
     const tentativas = Array.isArray(reg?.tentativas) && reg.tentativas.length > 0
       ? reg.tentativas
       : (reg?.dataHoraDiligencia ? [reg] : [{ dataHoraDiligencia: "", resultado: reg?.resultado || "" }]);
     const ult = tentativas[tentativas.length - 1] || reg || null;
+    const endFmt = formatarEnderecoCertidaoPwa(ult?.endereco || reg?.enderecoAtualizado || item?.endereco || "");
+    const end = endFmt ? escapeHtml(endFmt) : `<span class="cert-var-pendente">[ENDEREÇO DO DESTINATÁRIO]</span>`;
+    const hoje = new Date();
+    const hojeBr = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
 
     const partesDatas = tentativas.map((t, idx) => {
       const p = t?.dataHoraDiligencia ? formatarDataBrPwa(t.dataHoraDiligencia) : { data: hojeBr, hora: "" };
@@ -2301,14 +2301,17 @@
       return (p.hora && !oculta) ? `${p.data}, às ${p.hora}` : p.data;
     }).filter(Boolean);
 
-    let datasHtml = "";
+    const ultimaDataStr = partesDatas[partesDatas.length - 1] || hojeBr;
+    const ultimaDataHtml = `no dia <strong>${escapeHtml(ultimaDataStr)}</strong>`;
+
+    let todasDatasHtml = "";
     if (partesDatas.length <= 1) {
-      datasHtml = `no dia <strong>${escapeHtml(partesDatas[0] || hojeBr)}</strong>`;
+      todasDatasHtml = `no dia <strong>${escapeHtml(partesDatas[0] || hojeBr)}</strong>`;
     } else if (partesDatas.length === 2) {
-      datasHtml = `nos dias <strong>${escapeHtml(partesDatas[0])} e ${escapeHtml(partesDatas[1])}</strong>`;
+      todasDatasHtml = `nos dias <strong>${escapeHtml(partesDatas[0])} e ${escapeHtml(partesDatas[1])}</strong>`;
     } else {
       const ultD = partesDatas[partesDatas.length - 1];
-      datasHtml = `nos dias <strong>${escapeHtml(partesDatas.slice(0, -1).join(", "))} e ${escapeHtml(ultD)}</strong>`;
+      todasDatasHtml = `nos dias <strong>${escapeHtml(partesDatas.slice(0, -1).join(", "))} e ${escapeHtml(ultD)}</strong>`;
     }
 
     const bLabel = String(item?.badgeLabel || "").toUpperCase();
@@ -2329,7 +2332,7 @@
       tipoAto = "penhora";
     }
 
-    const resultado = String(reg?.resultado || "").toLowerCase();
+    const resultado = String(ult?.resultado || reg?.resultado || "").toLowerCase();
 
     // 1. Verifica se há modelo personalizado do usuário vinculado ao ato e situação (mesma regra da extensão)
     if (Array.isArray(state.modelosCertidao) && state.modelosCertidao.length > 0) {
@@ -2368,25 +2371,25 @@
 
     if (tipoAto === "penhora") {
       if (resultado === "negativa") {
-        return `<p>Certifico que, ${datasHtml}, compareci à ${end}, onde não logrei êxito em encontrar ${ehPj ? "a executada" : "o(a) executado(a)"}. Em todas as diligências realizadas, encontrei o imóvel fechado, não havendo resposta aos chamamentos e não encontrando ninguém no local. Indagando aos vizinhos/moradores adjacentes, ninguém soube prestar informações seguras sobre o paradeiro ou rotina de horários do(a) executado(a).</p><p>Diante do exposto, <strong>deixei de realizar a penhora</strong> e devolvo o presente mandado à origem para os devidos fins.</p>${blocoRelatorioHtml}`;
+        return `<p>Certifico que, ${ultimaDataHtml}, compareci à ${end}, onde não logrei êxito em encontrar ${ehPj ? "a executada" : "o(a) executado(a)"}. Em todas as diligências realizadas, encontrei o imóvel fechado, não havendo resposta aos chamamentos e não encontrando ninguém no local. Indagando aos vizinhos/moradores adjacentes, ninguém soube prestar informações seguras sobre o paradeiro ou rotina de horários do(a) executado(a).</p><p>Diante do exposto, <strong>deixei de realizar a penhora</strong> e devolvo o presente mandado à origem para os devidos fins.</p>${blocoRelatorioHtml}`;
       }
       const naPessoaPen = String(reg?.naPessoaDe || ult?.naPessoaDe || "").trim();
       const pessoaPenhora = naPessoaPen ? `<strong>${escapeHtml(naPessoaPen)}</strong>` : "[REPRESENTANTE, FUNÇÃO/GRAU DE PARENTESCO]";
-      return `<p>Certifico que, ${datasHtml}, compareci à ${end}, onde procedi à PENHORA E AVALIAÇÃO do(s) bem(ns) descrito(s) e pormenorizado(s) no competente auto em anexo. Certifico, ainda, que dei ciência da penhora e avaliação ${ehPj ? "à executada" : "ao(à) executado(a)"} <strong>${destComFant}</strong>, na pessoa de ${pessoaPenhora}, o(a) qual foi devidamente advertido(a), aceitou o encargo de fiel depositário(a), recebeu a contrafé e assinou o auto respectivo.</p><p>Diante do exposto, recolho o presente mandado cumprido à origem para os devidos efeitos legais.</p>${blocoRelatorioHtml}`;
+      return `<p>Certifico que, ${ultimaDataHtml}, compareci à ${end}, onde procedi à PENHORA E AVALIAÇÃO do(s) bem(ns) descrito(s) e pormenorizado(s) no competente auto em anexo. Certifico, ainda, que dei ciência da penhora e avaliação ${ehPj ? "à executada" : "ao(à) executado(a)"} <strong>${destComFant}</strong>, na pessoa de ${pessoaPenhora}, o(a) qual foi devidamente advertido(a), aceitou o encargo de fiel depositário(a), recebeu a contrafé e assinou o auto respectivo.</p><p>Diante do exposto, recolho o presente mandado cumprido à origem para os devidos efeitos legais.</p>${blocoRelatorioHtml}`;
     }
 
     if (resultado === "negativa") {
       const motivoAusencia = ehPj
         ? "não mais exerce suas atividades no endereço supra"
         : "não mais reside no endereço supra";
-      return `<p>Certifico que, ${datasHtml}, compareci à ${end}, onde não encontrei ${termoParteHtml}. No local, fui informado de que <strong>${destComFant}</strong> ${motivoAusencia}.</p><p>Diante do exposto, <strong>deixei de realizar a ${tipoAtoMinusculo}</strong> e devolvo o presente mandado para os devidos fins.</p>${blocoRelatorioHtml}`;
+      return `<p>Certifico que, ${todasDatasHtml}, compareci à ${end}, onde não encontrei ${termoParteHtml}. No local, fui informado de que <strong>${destComFant}</strong> ${motivoAusencia}.</p><p>Diante do exposto, <strong>deixei de realizar a ${tipoAtoMinusculo}</strong> e devolvo o presente mandado para os devidos fins.</p>${blocoRelatorioHtml}`;
     }
 
     const naPessoa = String(reg?.naPessoaDe || ult?.naPessoaDe || "").trim();
     const trechoPessoa = naPessoa
       ? `, na pessoa de <strong>${escapeHtml(naPessoa)}</strong>, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo`
       : `, que recebeu a contrafé, tomou ciência e assinou o respectivo recibo`;
-    return `<p>Certifico que, ${datasHtml}, compareci à ${end}, onde <strong>${verbo}</strong> ${termoParteHtml} <strong>${destComFant}</strong>${trechoPessoa}.</p><p>Diante do exposto, devolvo o presente mandado devidamente cumprido para os devidos fins.</p>${blocoRelatorioHtml}`;
+    return `<p>Certifico que, ${ultimaDataHtml}, compareci à ${end}, onde <strong>${verbo}</strong> ${termoParteHtml} <strong>${destComFant}</strong>${trechoPessoa}.</p><p>Diante do exposto, devolvo o presente mandado devidamente cumprido para os devidos fins.</p>${blocoRelatorioHtml}`;
   }
 
   function renderizarAtalhosModelosCertidaoPwa(filtro = "") {
