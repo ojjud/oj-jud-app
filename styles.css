@@ -642,25 +642,28 @@ body {
   box-sizing: border-box;
 }
 
-.cert-modal-topbar {
+.cert-modal-badge-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid #e2e8f0;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.cert-modal-topbar .icon-btn {
-  width: 30px;
-  height: 30px;
-  font-size: 18px;
+.cert-modal-close-x {
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+  padding: 2px 6px;
+  line-height: 1;
+  border-radius: 6px;
 }
 
-.cert-modal-topbar-title {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--text);
+.cert-modal-close-x:hover {
+  background: #f1f5f9;
+  color: #0f172a;
 }
 
 #btnSaveCertEditor:disabled {

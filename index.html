@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>OJ-JUD APP</title>
-  <link rel="stylesheet" href="styles.css?v=66" />
+  <link rel="stylesheet" href="styles.css?v=67" />
 </head>
 
 <body>
@@ -296,12 +296,11 @@
   <!-- MODAL EDITOR DE CERTIDÃO (ABA CONCLUÍDOS) -->
   <div id="modalCertidaoEditor" class="modal-backdrop hidden">
     <div class="modal-card modal-card-left modal-certidao-card">
-      <div class="cert-modal-topbar">
-        <button type="button" id="btnBackCertEditor" class="icon-btn" title="Voltar" aria-label="Voltar">←</button>
-        <span class="cert-modal-topbar-title">Editar Certidão</span>
-      </div>
       <div class="cert-modal-header">
-        <div id="slotCertModalBadge"></div>
+        <div class="cert-modal-badge-row">
+          <div id="slotCertModalBadge"></div>
+          <button type="button" id="btnBackCertEditor" class="cert-modal-close-x" title="Fechar" aria-label="Fechar">✕</button>
+        </div>
         <div id="txtCertModalDest" class="cert-modal-dest">—</div>
         <div id="txtCertModalDoc" class="meta-value-doc hidden"></div>
         <div id="txtCertModalTermo" class="mandado-termo-parte hidden"></div>
@@ -393,7 +392,7 @@
   </div>
 
   <div id="appToast" class="app-toast hidden"></div>
-  <script src="app.js?v=66"></script>
+  <script src="app.js?v=67"></script>
 </body>
 
 </html>
