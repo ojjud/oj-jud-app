@@ -2510,6 +2510,95 @@
     btnSave.disabled = !modificado;
   }
 
+  function renderizarInfoExtraModalCert(item, reg) {
+    const boxAnot = document.getElementById("boxCertAnotacoes");
+    const boxEnd = document.getElementById("boxCertEnderecosDiv");
+    const tentativas = Array.isArray(reg?.tentativas) && reg.tentativas.length > 0
+      ? reg.tentativas
+      : (reg ? [reg] : []);
+
+    if (boxAnot) {
+      const listaAnot = [];
+      for (const t of tentativas) {
+        const txt = String(t?.anotacoes || "").trim();
+        if (!txt) continue;
+        const p = formatarDataBrPwa(t?.dataHoraDiligencia);
+        const dtLbl = p?.data ? `${p.data}${p.hora ? ` (${p.hora})` : ""}` : "";
+        listaAnot.push({ dtLbl, txt });
+      }
+      if (listaAnot.length === 0) {
+        boxAnot.classList.add("hidden");
+        boxAnot.innerHTML = "";
+      } else {
+        const textoAgrupado = listaAnot.length === 1
+          ? listaAnot[0].txt
+          : listaAnot.map((a) => `${a.dtLbl ? `${a.dtLbl}: ` : ""}${a.txt}`).join("\n");
+        boxAnot.innerHTML = `
+          <div class="cert-info-extra-head">
+            <span>📝 Anotações das diligências</span>
+            <button type="button" id="btnCopyCertAnot" class="cert-info-copy-btn">📋 Copiar</button>
+          </div>
+          <div class="cert-info-extra-body">${escapeHtml(textoAgrupado)}</div>
+        `;
+        boxAnot.classList.remove("hidden");
+        document.getElementById("btnCopyCertAnot")?.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(textoAgrupado);
+            showToast("Anotações copiadas!");
+          } catch { }
+        });
+      }
+    }
+
+    if (boxEnd) {
+      const normEnd = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const ult = tentativas[tentativas.length - 1] || reg || null;
+      const endUltFmt = formatarEnderecoCertidaoPwa(ult?.endereco || reg?.enderecoAtualizado || item?.endereco || "");
+      const endUltNorm = normEnd(endUltFmt);
+      const divergentes = [];
+      if (tentativas.length > 1) {
+        for (const t of tentativas.slice(0, -1)) {
+          const rawE = String(t?.endereco || "").trim();
+          if (!rawE) continue;
+          const fmtE = formatarEnderecoCertidaoPwa(rawE) || rawE;
+          if (normEnd(fmtE) !== endUltNorm) {
+            const p = formatarDataBrPwa(t?.dataHoraDiligencia);
+            const dtLbl = p?.data ? `${p.data}${p.hora ? ` ${p.hora}` : ""}` : "Anterior";
+            divergentes.push({ dtLbl, end: fmtE });
+          }
+        }
+      }
+      if (divergentes.length === 0) {
+        boxEnd.classList.add("hidden");
+        boxEnd.innerHTML = "";
+      } else {
+        boxEnd.innerHTML = `
+          <div class="cert-info-extra-head">
+            <span>📍 Endereços de diligências anteriores</span>
+          </div>
+          <div>${divergentes.map((d, i) => `
+            <div class="cert-end-div-item">
+              <div class="cert-end-div-txt"><span class="cert-end-div-data">${escapeHtml(d.dtLbl)}:</span> ${escapeHtml(d.end)}</div>
+              <button type="button" class="cert-info-copy-btn" data-copy-end-idx="${i}">📋 Copiar</button>
+            </div>
+          `).join("")}</div>
+        `;
+        boxEnd.classList.remove("hidden");
+        boxEnd.querySelectorAll("[data-copy-end-idx]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const idx = Number(btn.getAttribute("data-copy-end-idx"));
+            const alvo = divergentes[idx];
+            if (!alvo) return;
+            try {
+              await navigator.clipboard.writeText(alvo.end);
+              showToast("Endereço copiado!");
+            } catch { }
+          });
+        });
+      }
+    }
+  }
+
   function atualizarVisibilidadeAvisoVariaveisCertPwa() {
     const editor = document.getElementById("editorCertidaoPwa");
     const hint = document.getElementById("txtCertVarsHint");
@@ -2566,6 +2655,7 @@
     atualizarEstadoBotaoSalvarCertPwa();
 
     renderizarAtalhosModelosCertidaoPwa("");
+    renderizarInfoExtraModalCert(item, reg);
     atualizarVisibilidadeAvisoVariaveisCertPwa();
     modal.classList.remove("hidden");
     try {
